@@ -1,0 +1,2945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D WebGIS Viewer — .OBJ, GeoTIFF, .SLPK &amp; SketchUp Proposed Building</title>
+
+  <!-- Inter font for clean, legible typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Import Map for Three.js, Addons, geotiff, and JSZip -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
+        "geotiff": "https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm",
+        "jszip": "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm"
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Ensure the WebGL canvas fills its container smoothly and supports touch gestures */
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Subtle custom scrollbar for the sidebar panel */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <div class="min-h-screen lg:h-screen w-full flex flex-col lg:flex-row overflow-x-hidden lg:overflow-hidden">
+    <!-- Left Sidebar: Upload, Proposed Building & Scene Controls -->
+    <aside class="w-full lg:w-96 xl:w-[420px] shrink-0 bg-slate-900/95 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col lg:h-full lg:overflow-y-auto custom-scroll p-4 sm:p-5 gap-4">
+      <!-- Header -->
+      <header class="flex items-start justify-between gap-3">
+        <div>
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-300 text-xs font-medium mb-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Client-Side 3D WebGIS Viewer
+          </div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+            3D Viewer: .OBJ, GeoTIFF &amp; .SLPK
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Upload site/context <code class="text-slate-200">.obj</code> models (with optional <code class="text-slate-200">.mtl</code> &amp; textures), <code class="text-slate-200">.tif/.tiff</code> elevation/raster layers, or <code class="text-slate-200">.slpk</code> scene packages.
+          </p>
+        </div>
+      </header>
+
+      <!-- Site / Context / GeoTIFF / SLPK Upload Zone -->
+      <section aria-label="Upload site, GeoTIFF, or SLPK files">
+        <label
+          id="drop-zone"
+          for="file-input"
+          title="Select or drop .obj, .mtl, texture images, .tif/.tiff, or .slpk files"
+          class="group relative flex flex-col items-center justify-center w-full rounded-2xl border-2 border-dashed border-slate-700 hover:border-sky-400 bg-slate-950/60 hover:bg-sky-950/20 transition-all cursor-pointer p-5 text-center"
+        >
+          <input
+            id="file-input"
+            type="file"
+            multiple
+            accept=".obj,.mtl,.tif,.tiff,.slpk,.png,.jpg,.jpeg,.webp"
+            class="sr-only"
+          />
+
+          <div class="w-11 h-11 rounded-xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-400 group-hover:scale-105 transition-transform mb-3">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
+            </svg>
+          </div>
+
+          <p class="text-sm font-semibold text-slate-100">
+            Click to choose files or drag &amp; drop here
+          </p>
+          <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+            Supported: <span class="text-slate-200 font-medium">.obj</span>, <span class="text-slate-200 font-medium">.mtl</span>, textures (<span class="text-slate-200 font-medium">.png/.jpg</span>), <span class="text-slate-200 font-medium">.tif / .tiff</span>, and <span class="text-slate-200 font-medium">.slpk</span>.
+          </p>
+          <p class="text-[11px] text-slate-500 mt-2">
+            Tip: Select <code class="text-slate-400">.obj</code>, <code class="text-slate-400">.mtl</code>, and texture images together in a single selection.
+          </p>
+        </label>
+
+        <!-- Processing Status Banner -->
+        <div id="status-banner" class="hidden mt-2.5 rounded-xl bg-sky-950/60 border border-sky-500/30 px-3 py-2 text-xs text-sky-200 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0"></span>
+          <span id="status-text">Processing files...</span>
+        </div>
+
+        <!-- Error & Guidance Alert Box -->
+        <div id="error-box" class="hidden mt-2.5 rounded-xl bg-rose-950/70 border border-rose-500/40 p-3 text-xs text-rose-200">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-rose-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+              </svg>
+              <div id="error-messages" class="space-y-1"></div>
+            </div>
+            <button
+              id="dismiss-error-btn"
+              type="button"
+              title="Dismiss messages"
+              class="text-rose-300 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+              aria-label="Dismiss error message"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dedicated Section: SketchUp 3D Proposed Building -->
+      <section aria-label="SketchUp 3D Proposed Building" class="rounded-2xl bg-amber-950/20 border border-amber-500/30 p-4 space-y-3.5">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[10px] font-semibold uppercase tracking-wider mb-1.5">
+            Design Proposal Overlay
+          </div>
+          <h2 class="text-sm font-semibold text-white">
+            Proposed Building (SketchUp 3D)
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+            Upload a SketchUp export in <code class="text-amber-200">.dae</code> (Collada), <code class="text-amber-200">.glb/.gltf</code>, <code class="text-amber-200">.obj</code> (with optional <code class="text-amber-200">.mtl</code> &amp; textures), or <code class="text-amber-200">.slpk</code> to place it over your site or terrain.
+          </p>
+        </div>
+
+        <label
+          id="proposal-drop-zone"
+          for="proposal-file-input"
+          title="Upload a SketchUp export (.dae, .glb, .gltf, .obj, or .slpk)"
+          class="group flex flex-col items-center justify-center w-full rounded-xl border border-dashed border-amber-500/45 hover:border-amber-400 bg-slate-950/70 hover:bg-amber-950/20 transition-all cursor-pointer p-3.5 text-center"
+        >
+          <input
+            id="proposal-file-input"
+            type="file"
+            multiple
+            accept=".dae,.glb,.gltf,.obj,.mtl,.slpk,.skp,.png,.jpg,.jpeg,.webp"
+            class="sr-only"
+          />
+          <div class="flex items-center gap-2 text-xs font-semibold text-amber-200">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008z" />
+            </svg>
+            <span>Select Proposed Building (.DAE / .GLB / .OBJ / .SLPK)</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">
+            Export from SketchUp via <span class="text-slate-200">File &gt; Export &gt; 3D Model</span> as <span class="text-slate-200">.dae</span>, <span class="text-slate-200">.glb</span>, or <span class="text-slate-200">.obj</span>. Raw <span class="text-slate-200">.skp</span> files cannot be parsed directly in the browser.
+          </p>
+        </label>
+
+        <!-- Proposed Building Transform & Placement Controls -->
+        <div id="proposal-controls-panel" class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <label for="proposal-select" class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90">
+              Active Proposed Building
+            </label>
+            <div class="flex items-center gap-1.5">
+              <button
+                id="proposal-fit-btn"
+                type="button"
+                disabled
+                title="Focus camera on the active proposed building"
+                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-[11px] font-medium text-amber-200 border border-slate-700 transition-colors cursor-pointer"
+              >
+                Focus Camera
+              </button>
+              <button
+                id="proposal-reset-btn"
+                type="button"
+                disabled
+                title="Reset X, Y, Z position, rotation, scale, and opacity to defaults"
+                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-[11px] font-medium text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+              >
+                Reset Position
+              </button>
+            </div>
+          </div>
+
+          <select
+            id="proposal-select"
+            disabled
+            aria-label="Select active proposed building"
+            class="w-full rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 px-2.5 py-2 disabled:opacity-45 focus:outline-none focus:border-amber-400"
+          >
+            <option value="">No proposed building uploaded</option>
+          </select>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              id="proposal-visibility-btn"
+              type="button"
+              disabled
+              title="Toggle visibility of the active proposed building"
+              class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-40 disabled:pointer-events-none text-amber-200 border border-amber-500/30 transition-colors cursor-pointer"
+            >
+              <span id="proposal-visibility-label">Visible: Active</span>
+            </button>
+            <button
+              id="proposal-remove-btn"
+              type="button"
+              disabled
+              title="Remove the active proposed building from the scene"
+              class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium bg-slate-900 hover:bg-rose-950/70 disabled:opacity-40 disabled:pointer-events-none text-rose-300 border border-slate-800 hover:border-rose-500/40 transition-colors cursor-pointer"
+            >
+              <span>Remove Building</span>
+            </button>
+          </div>
+
+          <!-- X / Y / Z Position Sliders -->
+          <div class="space-y-2 pt-2 border-t border-slate-800/80">
+            <p class="text-[11px] font-semibold text-slate-300">Site Placement (X / Y / Z)</p>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <label for="proposal-x-slider" class="text-slate-400">X Position (East–West)</label>
+                <span id="proposal-x-value" class="font-mono text-amber-300">0.00</span>
+              </div>
+              <input id="proposal-x-slider" type="range" min="-15" max="15" step="0.05" value="0" disabled class="w-full accent-amber-400 cursor-pointer disabled:opacity-40" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <label for="proposal-y-slider" class="text-slate-400">Y Elevation (Vertical Height)</label>
+                <span id="proposal-y-value" class="font-mono text-amber-300">0.00</span>
+              </div>
+              <input id="proposal-y-slider" type="range" min="-5" max="12" step="0.05" value="0" disabled class="w-full accent-amber-400 cursor-pointer disabled:opacity-40" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <label for="proposal-z-slider" class="text-slate-400">Z Position (North–South)</label>
+                <span id="proposal-z-value" class="font-mono text-amber-300">0.00</span>
+              </div>
+              <input id="proposal-z-slider" type="range" min="-15" max="15" step="0.05" value="0" disabled class="w-full accent-amber-400 cursor-pointer disabled:opacity-40" />
+            </div>
+          </div>
+
+          <!-- Rotation, Uniform Scale & Opacity -->
+          <div class="space-y-2 pt-2 border-t border-slate-800/80">
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <label for="proposal-yaw-slider" class="text-slate-400">Y Rotation (Orientation)</label>
+                <span id="proposal-yaw-value" class="font-mono text-amber-300">0°</span>
+              </div>
+              <input id="proposal-yaw-slider" type="range" min="-180" max="180" step="1" value="0" disabled class="w-full accent-amber-400 cursor-pointer disabled:opacity-40" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <label for="proposal-scale-slider" class="text-slate-400">Uniform Scale</label>
+                <span id="proposal-scale-value" class="font-mono text-amber-300">1.00x</span>
+              </div>
+              <input id="proposal-scale-slider" type="range" min="0.1" max="5" step="0.05" value="1" disabled class="w-full accent-amber-400 cursor-pointer disabled:opacity-40" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <label for="proposal-opacity-slider" class="text-slate-400">Opacity (Massing &amp; Sightline)</label>
+                <span id="proposal-opacity-value" class="font-mono text-amber-300">100%</span>
+              </div>
+              <input id="proposal-opacity-slider" type="range" min="0.1" max="1" step="0.05" value="1" disabled class="w-full accent-amber-400 cursor-pointer disabled:opacity-40" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene, Camera & Lighting Controls -->
+      <section aria-label="Scene and lighting controls" class="rounded-2xl bg-slate-950/70 border border-slate-800 p-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Scene &amp; Lighting Controls
+          </h2>
+          <button
+            id="reset-view-btn"
+            type="button"
+            title="Fit camera to all visible layers"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-xs font-medium text-slate-100 border border-slate-700 transition-all cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            Reset View
+          </button>
+        </div>
+
+        <!-- Wireframe & Grid Toggles -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            id="wireframe-btn"
+            type="button"
+            aria-pressed="false"
+            title="Toggle wireframe rendering mode across 3D meshes"
+            class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition-all cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+            </svg>
+            <span>Wireframe: Off</span>
+          </button>
+
+          <button
+            id="grid-btn"
+            type="button"
+            aria-pressed="true"
+            title="Toggle reference ground grid"
+            class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-500/30 transition-all cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+            </svg>
+            <span>Grid: On</span>
+          </button>
+        </div>
+
+        <!-- Lighting Intensity & Sun Azimuth -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="light-slider" class="text-slate-300 font-medium">Lighting Intensity</label>
+            <span id="light-value" class="font-mono text-sky-300">1.4x</span>
+          </div>
+          <input
+            id="light-slider"
+            type="range"
+            min="0.2"
+            max="3.5"
+            step="0.1"
+            value="1.4"
+            class="w-full accent-sky-400 cursor-pointer"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="sun-angle-slider" class="text-slate-300 font-medium">Sun Angle (Azimuth)</label>
+            <span id="sun-angle-value" class="font-mono text-sky-300">45°</span>
+          </div>
+          <input
+            id="sun-angle-slider"
+            type="range"
+            min="-180"
+            max="180"
+            step="5"
+            value="45"
+            class="w-full accent-sky-400 cursor-pointer"
+          />
+        </div>
+
+        <!-- GeoTIFF Vertical Exaggeration Slider -->
+        <div class="space-y-1.5 pt-1 border-t border-slate-800/80">
+          <div class="flex items-center justify-between text-xs">
+            <label for="exaggeration-slider" class="text-slate-300 font-medium">
+              Height Exaggeration (.TIF)
+            </label>
+            <span id="exaggeration-value" class="font-mono text-emerald-300">1.5x</span>
+          </div>
+          <input
+            id="exaggeration-slider"
+            type="range"
+            min="0.1"
+            max="10"
+            step="0.1"
+            value="1.5"
+            class="w-full accent-emerald-400 cursor-pointer"
+          />
+          <p class="text-[11px] text-slate-500">
+            Scales vertical relief on uploaded GeoTIFF elevation and raster terrain surfaces.
+          </p>
+        </div>
+      </section>
+
+      <!-- Layers List -->
+      <section aria-label="Uploaded layers" class="rounded-2xl bg-slate-950/70 border border-slate-800 p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Layers (<span id="layer-count">0</span>)
+          </h2>
+          <button
+            id="clear-all-btn"
+            type="button"
+            title="Remove all uploaded layers from the scene"
+            class="text-xs text-rose-400 hover:text-rose-300 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+            disabled
+          >
+            Clear All
+          </button>
+        </div>
+
+        <div id="layer-list" class="space-y-2.5">
+          <div id="empty-layer-state" class="rounded-xl border border-slate-800/80 bg-slate-900/40 p-4 text-center text-xs text-slate-400">
+            No layers uploaded yet. Upload an <code class="text-slate-200">.obj</code> model, a <code class="text-slate-200">.tif/.tiff</code> raster, an <code class="text-slate-200">.slpk</code> scene package, or a SketchUp proposed building to begin.
+          </div>
+        </div>
+      </section>
+
+      <!-- Shared Scene State & Re-linking Guidance (Firebase Firestore) -->
+      <section id="shared-scene-section" aria-label="Shared scene persistence" class="rounded-2xl bg-indigo-950/25 border border-indigo-500/35 p-4 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[10px] font-semibold uppercase tracking-wider mb-1">
+              Shared Scene State
+            </div>
+            <h2 class="text-sm font-semibold text-white">
+              Save &amp; Share Edited Scene
+            </h2>
+          </div>
+          <span id="cloud-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
+            Connecting...
+          </span>
+        </div>
+
+        <p class="text-[11px] text-slate-300 leading-relaxed">
+          Saves proposed building transforms (<span class="font-mono text-indigo-200">X/Y/Z</span>, yaw, scale, opacity), terrain settings (height exaggeration, wireframe, grid, lighting, sun angle), camera preset, and layer visibility/manifest so anyone opening the link sees the latest edits.
+        </p>
+
+        <div class="space-y-1.5">
+          <label for="scene-id-input" class="block text-[11px] font-medium text-slate-300">
+            Shared Scene ID
+          </label>
+          <div class="flex items-center gap-1.5">
+            <input
+              id="scene-id-input"
+              type="text"
+              value="default-site-scene"
+              maxlength="64"
+              placeholder="e.g. penang-site-phase1"
+              class="flex-1 min-w-0 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-indigo-400 px-3 py-2 text-xs font-mono text-white focus:outline-none"
+            />
+            <button
+              id="copy-scene-link-btn"
+              type="button"
+              title="Copy shareable link with this Scene ID"
+              class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-indigo-200 border border-slate-700 transition-colors cursor-pointer shrink-0"
+            >
+              Copy Link
+            </button>
+          </div>
+          <p id="copy-link-feedback" class="hidden text-[11px] text-emerald-300"></p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="save-scene-btn"
+            type="button"
+            disabled
+            title="Save current scene edits, camera, and layer manifest to shared storage"
+            class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-500 hover:bg-indigo-400 disabled:opacity-40 disabled:pointer-events-none text-white transition-colors cursor-pointer"
+          >
+            <span>Save Scene</span>
+          </button>
+          <button
+            id="load-scene-btn"
+            type="button"
+            disabled
+            title="Reload the latest saved state for this Scene ID"
+            class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-100 border border-slate-700 transition-colors cursor-pointer"
+          >
+            <span>Reload Saved</span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1 border-t border-indigo-500/20 text-[11px] text-slate-400">
+          <span id="saved-scene-meta" class="truncate">No saved snapshot loaded yet</span>
+          <label class="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer shrink-0">
+            <input id="live-sync-checkbox" type="checkbox" checked class="rounded accent-indigo-400 cursor-pointer" />
+            <span>Live sync</span>
+          </label>
+        </div>
+
+        <div id="expected-files-box" class="hidden rounded-xl bg-slate-950/85 border border-slate-800 p-2.5 space-y-1">
+          <p class="text-[11px] font-semibold text-indigo-200">
+            3D Source Files Recorded in This Scene:
+          </p>
+          <ul id="expected-files-list" class="text-[11px] text-slate-300 space-y-1 list-disc list-inside"></ul>
+        </div>
+
+        <details class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-2.5 text-[11px] text-slate-400 leading-relaxed">
+          <summary class="font-semibold text-slate-200 cursor-pointer select-none">
+            How 3D Source Files Are Re-Linked or Stored for Others
+          </summary>
+          <div class="mt-2 space-y-1.5">
+            <p>
+              <span class="text-slate-200 font-medium">1. What is saved automatically:</span> Scene settings, camera target/position, lighting, terrain height exaggeration, proposed building X/Y/Z transforms/rotation/scale/opacity, and the list of layer filenames/types are saved to shared Firestore storage so edits are never lost.
+            </p>
+            <p>
+              <span class="text-slate-200 font-medium">2. Re-linking local 3D files:</span> Because raw <code class="text-slate-200">.obj</code>, <code class="text-slate-200">.tif</code>, <code class="text-slate-200">.slpk</code>, and SketchUp exports (<code class="text-slate-200">.dae/.glb/.obj</code>) can be tens or hundreds of megabytes, upload those matching files once when opening the shared link—the app automatically re-applies the saved positions, scale, rotation, opacity, and terrain settings to matching layer names.
+            </p>
+            <p>
+              <span class="text-slate-200 font-medium">3. Hosting files alongside the viewer:</span> To let collaborators view models without manually picking files each time, host the matching 3D assets (<code class="text-slate-200">.glb</code>, <code class="text-slate-200">.obj</code>, <code class="text-slate-200">.tif</code>, or <code class="text-slate-200">.slpk</code>) in a shared folder/bucket or object storage alongside this HTML app.
+            </p>
+          </div>
+        </details>
+      </section>
+    </aside>
+
+    <!-- Main 3D Viewport -->
+    <main class="relative flex-1 min-h-[420px] lg:min-h-0 lg:h-full bg-slate-950 overflow-hidden">
+      <div id="canvas-container" class="w-full h-full"></div>
+
+      <!-- Camera Navigation Legend & Scene Stats -->
+      <div class="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur-md border border-slate-800 text-[11px] sm:text-xs text-slate-300">
+          <span class="font-semibold text-white">Orbit:</span> Left drag / 1 finger
+          <span class="mx-1.5 text-slate-600">•</span>
+          <span class="font-semibold text-white">Zoom:</span> Scroll / pinch
+          <span class="mx-1.5 text-slate-600">•</span>
+          <span class="font-semibold text-white">Pan:</span> Right drag / 2 fingers
+        </div>
+
+        <div id="scene-stats" class="px-3 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur-md border border-slate-800 text-[11px] sm:text-xs font-mono text-slate-400">
+          Layers: 0
+        </div>
+      </div>
+
+      <!-- Empty Viewport Prompt -->
+      <div id="empty-canvas-overlay" class="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+        <div class="max-w-md w-full rounded-2xl bg-slate-900/75 backdrop-blur-md border border-slate-800/90 p-6 text-center shadow-2xl">
+          <div class="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-400/20 flex items-center justify-center text-sky-400 mx-auto mb-3">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3" />
+            </svg>
+          </div>
+          <h2 class="text-base font-semibold text-white">3D Viewport Ready</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">
+            Upload an <span class="text-slate-200 font-medium">.obj</span> model, a <span class="text-slate-200 font-medium">.tif / .tiff</span> elevation or raster layer, an <span class="text-violet-300 font-medium">.slpk</span> scene package, or a <span class="text-amber-200 font-medium">SketchUp proposed building</span> (<span class="text-slate-200 font-medium">.dae</span>, <span class="text-slate-200 font-medium">.glb/.gltf</span>, <span class="text-slate-200 font-medium">.obj</span>, or <span class="text-slate-200 font-medium">.slpk</span>) to explore in 3D.
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+    import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
+    import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { fromArrayBuffer } from 'geotiff';
+    import JSZip from 'jszip';
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    // =========================================================================
+    // 1. APPLICATION STATE, FIREBASE SHARED SCENE STORE & DOM REFERENCES
+    // =========================================================================
+    function sanitizeSceneId(raw) {
+      const cleaned = String(raw || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+      return cleaned || 'default-site-scene';
+    }
+
+    function getInitialSceneIdFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const fromQuery = params.get('scene');
+        if (fromQuery) return sanitizeSceneId(fromQuery);
+      } catch (_) {
+        // Ignore URL parse issues
+      }
+      return 'default-site-scene';
+    }
+
+    const state = {
+      layers: [], // { id, name, type: 'obj' | 'geotiff' | 'slpk' | 'proposal', format, group, visible, meta, transform, terrainMesh }
+      activeProposalId: null,
+      wireframe: false,
+      showGrid: true,
+      lightIntensity: 1.4,
+      sunAngleDeg: 45,
+      heightExaggeration: 1.5,
+      nextId: 1,
+      sceneId: getInitialSceneIdFromUrl(),
+      savedSnapshot: null,
+      liveSyncEnabled: true,
+      cloudReady: false,
+      cloudUserId: null
+    };
+
+    const dom = {
+      canvasContainer: document.getElementById('canvas-container'),
+      fileInput: document.getElementById('file-input'),
+      dropZone: document.getElementById('drop-zone'),
+      proposalFileInput: document.getElementById('proposal-file-input'),
+      proposalDropZone: document.getElementById('proposal-drop-zone'),
+      proposalSelect: document.getElementById('proposal-select'),
+      proposalFitBtn: document.getElementById('proposal-fit-btn'),
+      proposalResetBtn: document.getElementById('proposal-reset-btn'),
+      proposalVisibilityBtn: document.getElementById('proposal-visibility-btn'),
+      proposalVisibilityLabel: document.getElementById('proposal-visibility-label'),
+      proposalRemoveBtn: document.getElementById('proposal-remove-btn'),
+      proposalXSlider: document.getElementById('proposal-x-slider'),
+      proposalXValue: document.getElementById('proposal-x-value'),
+      proposalYSlider: document.getElementById('proposal-y-slider'),
+      proposalYValue: document.getElementById('proposal-y-value'),
+      proposalZSlider: document.getElementById('proposal-z-slider'),
+      proposalZValue: document.getElementById('proposal-z-value'),
+      proposalYawSlider: document.getElementById('proposal-yaw-slider'),
+      proposalYawValue: document.getElementById('proposal-yaw-value'),
+      proposalScaleSlider: document.getElementById('proposal-scale-slider'),
+      proposalScaleValue: document.getElementById('proposal-scale-value'),
+      proposalOpacitySlider: document.getElementById('proposal-opacity-slider'),
+      proposalOpacityValue: document.getElementById('proposal-opacity-value'),
+      statusBanner: document.getElementById('status-banner'),
+      statusText: document.getElementById('status-text'),
+      errorBox: document.getElementById('error-box'),
+      errorMessages: document.getElementById('error-messages'),
+      dismissErrorBtn: document.getElementById('dismiss-error-btn'),
+      resetViewBtn: document.getElementById('reset-view-btn'),
+      wireframeBtn: document.getElementById('wireframe-btn'),
+      gridBtn: document.getElementById('grid-btn'),
+      lightSlider: document.getElementById('light-slider'),
+      lightValue: document.getElementById('light-value'),
+      sunAngleSlider: document.getElementById('sun-angle-slider'),
+      sunAngleValue: document.getElementById('sun-angle-value'),
+      exaggerationSlider: document.getElementById('exaggeration-slider'),
+      exaggerationValue: document.getElementById('exaggeration-value'),
+      layerList: document.getElementById('layer-list'),
+      emptyLayerState: document.getElementById('empty-layer-state'),
+      layerCount: document.getElementById('layer-count'),
+      clearAllBtn: document.getElementById('clear-all-btn'),
+      sceneStats: document.getElementById('scene-stats'),
+      emptyCanvasOverlay: document.getElementById('empty-canvas-overlay'),
+      cloudStatusBadge: document.getElementById('cloud-status-badge'),
+      sceneIdInput: document.getElementById('scene-id-input'),
+      copySceneLinkBtn: document.getElementById('copy-scene-link-btn'),
+      copyLinkFeedback: document.getElementById('copy-link-feedback'),
+      saveSceneBtn: document.getElementById('save-scene-btn'),
+      loadSceneBtn: document.getElementById('load-scene-btn'),
+      savedSceneMeta: document.getElementById('saved-scene-meta'),
+      liveSyncCheckbox: document.getElementById('live-sync-checkbox'),
+      expectedFilesBox: document.getElementById('expected-files-box'),
+      expectedFilesList: document.getElementById('expected-files-list')
+    };
+
+    dom.sceneIdInput.value = state.sceneId;
+
+    // Firebase / Firestore shared scene state setup
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    let db = null;
+    let auth = null;
+    let unsubscribeSceneDoc = null;
+    let isApplyingRemoteSnapshot = false;
+
+    function getSharedSceneDocRef(sceneId) {
+      if (!db) return null;
+      return doc(db, 'artifacts', appId, 'public', 'data', 'webgis_shared_scenes', sanitizeSceneId(sceneId));
+    }
+
+    function setCloudBadge(text, mode = 'idle') {
+      dom.cloudStatusBadge.textContent = text;
+      if (mode === 'synced') {
+        dom.cloudStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0';
+      } else if (mode === 'error') {
+        dom.cloudStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono bg-rose-500/15 text-rose-300 border border-rose-500/30 shrink-0';
+      } else {
+        dom.cloudStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0';
+      }
+    }
+
+    function syncSceneControlsToState() {
+      dom.wireframeBtn.setAttribute('aria-pressed', String(state.wireframe));
+      const wfSpan = dom.wireframeBtn.querySelector('span');
+      if (state.wireframe) {
+        wfSpan.textContent = 'Wireframe: On';
+        dom.wireframeBtn.className = 'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-500/30 transition-all cursor-pointer';
+      } else {
+        wfSpan.textContent = 'Wireframe: Off';
+        dom.wireframeBtn.className = 'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition-all cursor-pointer';
+      }
+      applyWireframeToAll();
+
+      gridHelper.visible = state.showGrid;
+      dom.gridBtn.setAttribute('aria-pressed', String(state.showGrid));
+      const gridSpan = dom.gridBtn.querySelector('span');
+      if (state.showGrid) {
+        gridSpan.textContent = 'Grid: On';
+        dom.gridBtn.className = 'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-500/30 transition-all cursor-pointer';
+      } else {
+        gridSpan.textContent = 'Grid: Off';
+        dom.gridBtn.className = 'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition-all cursor-pointer';
+      }
+
+      dom.lightSlider.value = String(state.lightIntensity);
+      dom.lightValue.textContent = `${Number(state.lightIntensity).toFixed(1)}x`;
+      dirLightMain.intensity = state.lightIntensity;
+      hemiLight.intensity = state.lightIntensity * 0.6;
+      ambientLight.intensity = state.lightIntensity * 0.45;
+
+      dom.sunAngleSlider.value = String(state.sunAngleDeg);
+      dom.sunAngleValue.textContent = `${Math.round(state.sunAngleDeg)}°`;
+      updateSunDirection();
+
+      dom.exaggerationSlider.value = String(state.heightExaggeration);
+      dom.exaggerationValue.textContent = `${Number(state.heightExaggeration).toFixed(1)}x`;
+      applyHeightExaggeration();
+    }
+
+    function renderExpectedFilesManifest(snapshot) {
+      const manifests = Array.isArray(snapshot?.layersManifest) ? snapshot.layersManifest : [];
+      if (manifests.length === 0) {
+        dom.expectedFilesBox.classList.add('hidden');
+        dom.expectedFilesList.innerHTML = '';
+        return;
+      }
+
+      const loadedNames = new Set(state.layers.map((l) => l.name.toLowerCase()));
+      dom.expectedFilesList.innerHTML = '';
+      manifests.forEach((item) => {
+        const li = document.createElement('li');
+        const isLoaded = loadedNames.has(String(item.name || '').toLowerCase());
+        const statusTag = isLoaded ? 'Loaded' : 'Needs local/hosted file';
+        li.textContent = `${item.name} (${String(item.type || '').toUpperCase()}) — ${statusTag}`;
+        dom.expectedFilesList.appendChild(li);
+      });
+      dom.expectedFilesBox.classList.remove('hidden');
+    }
+
+    /**
+     * Applies saved scene settings, camera view, layer visibility, and proposed building
+     * transforms to currently loaded layers (and caches them for newly uploaded matching files).
+     */
+    function applySceneSnapshot(snapshot) {
+      if (!snapshot || typeof snapshot !== 'object') return;
+      isApplyingRemoteSnapshot = true;
+      try {
+        state.savedSnapshot = snapshot;
+
+        if (typeof snapshot.wireframe === 'boolean') state.wireframe = snapshot.wireframe;
+        if (typeof snapshot.showGrid === 'boolean') state.showGrid = snapshot.showGrid;
+        if (typeof snapshot.lightIntensity === 'number' && Number.isFinite(snapshot.lightIntensity)) {
+          state.lightIntensity = snapshot.lightIntensity;
+        }
+        if (typeof snapshot.sunAngleDeg === 'number' && Number.isFinite(snapshot.sunAngleDeg)) {
+          state.sunAngleDeg = snapshot.sunAngleDeg;
+        }
+        if (typeof snapshot.heightExaggeration === 'number' && Number.isFinite(snapshot.heightExaggeration)) {
+          state.heightExaggeration = snapshot.heightExaggeration;
+        }
+
+        syncSceneControlsToState();
+
+        const manifests = Array.isArray(snapshot.layersManifest) ? snapshot.layersManifest : [];
+        const manifestByName = new Map(
+          manifests.map((m) => [String(m.name || '').toLowerCase(), m])
+        );
+
+        let matchedActiveProposal = null;
+        state.layers.forEach((layer) => {
+          const m = manifestByName.get(layer.name.toLowerCase());
+          if (m) {
+            if (typeof m.visible === 'boolean') {
+              layer.visible = m.visible;
+              layer.group.visible = m.visible;
+            }
+            if (layer.type === 'proposal' && m.transform && layer.transform) {
+              layer.transform.x = Number(m.transform.x ?? 0);
+              layer.transform.y = Number(m.transform.y ?? 0);
+              layer.transform.z = Number(m.transform.z ?? 0);
+              layer.transform.yawDeg = Number(m.transform.yawDeg ?? 0);
+              layer.transform.scale = Number(m.transform.scale ?? 1);
+              layer.transform.opacity = Number(m.transform.opacity ?? 1);
+              applyProposalTransform(layer);
+              if (snapshot.activeProposalName && layer.name.toLowerCase() === String(snapshot.activeProposalName).toLowerCase()) {
+                matchedActiveProposal = layer.id;
+              }
+            }
+          }
+        });
+
+        if (matchedActiveProposal !== null) {
+          state.activeProposalId = matchedActiveProposal;
+        }
+
+        if (snapshot.camera && snapshot.camera.position && snapshot.camera.target) {
+          const p = snapshot.camera.position;
+          const t = snapshot.camera.target;
+          if ([p.x, p.y, p.z, t.x, t.y, t.z].every((v) => typeof v === 'number' && Number.isFinite(v))) {
+            camera.position.set(p.x, p.y, p.z);
+            controls.target.set(t.x, t.y, t.z);
+            controls.update();
+          }
+        }
+
+        const updatedAtText = snapshot.updatedAt
+          ? new Date(snapshot.updatedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+          : 'Saved';
+        dom.savedSceneMeta.textContent = `Saved: ${updatedAtText} (${manifests.length} layer(s))`;
+        renderExpectedFilesManifest(snapshot);
+        renderLayerList();
+      } finally {
+        isApplyingRemoteSnapshot = false;
+      }
+    }
+
+    function buildSceneSnapshotPayload() {
+      const activeProposal = getActiveProposalLayer();
+      const layersManifest = state.layers.map((layer) => {
+        const entry = {
+          name: layer.name,
+          type: layer.type,
+          format: layer.format || layer.type,
+          visible: Boolean(layer.visible),
+          meta: layer.meta || ''
+        };
+        if (layer.type === 'proposal' && layer.transform) {
+          entry.transform = {
+            x: Number(layer.transform.x),
+            y: Number(layer.transform.y),
+            z: Number(layer.transform.z),
+            yawDeg: Number(layer.transform.yawDeg),
+            scale: Number(layer.transform.scale),
+            opacity: Number(layer.transform.opacity)
+          };
+        }
+        return entry;
+      });
+
+      return {
+        sceneId: state.sceneId,
+        updatedAt: new Date().toISOString(),
+        updatedBy: state.cloudUserId || 'anonymous',
+        wireframe: Boolean(state.wireframe),
+        showGrid: Boolean(state.showGrid),
+        lightIntensity: Number(state.lightIntensity),
+        sunAngleDeg: Number(state.sunAngleDeg),
+        heightExaggeration: Number(state.heightExaggeration),
+        activeProposalName: activeProposal ? activeProposal.name : null,
+        camera: {
+          position: {
+            x: Number(camera.position.x.toFixed(3)),
+            y: Number(camera.position.y.toFixed(3)),
+            z: Number(camera.position.z.toFixed(3))
+          },
+          target: {
+            x: Number(controls.target.x.toFixed(3)),
+            y: Number(controls.target.y.toFixed(3)),
+            z: Number(controls.target.z.toFixed(3))
+          }
+        },
+        layersManifest
+      };
+    }
+
+    async function saveSharedSceneState() {
+      if (!state.cloudReady || !state.cloudUserId) {
+        showErrors(['Shared scene storage is not connected yet. Please wait a moment and try again.']);
+        return;
+      }
+      const docRef = getSharedSceneDocRef(state.sceneId);
+      if (!docRef) return;
+
+      try {
+        dom.saveSceneBtn.disabled = true;
+        setCloudBadge('Saving...', 'idle');
+        const payload = buildSceneSnapshotPayload();
+        await setDoc(docRef, payload, { merge: true });
+        state.savedSnapshot = payload;
+        dom.savedSceneMeta.textContent = `Saved just now (${payload.layersManifest.length} layer(s))`;
+        renderExpectedFilesManifest(payload);
+        setCloudBadge('Synced', 'synced');
+      } catch (err) {
+        console.error('Error saving shared scene:', err);
+        setCloudBadge('Save error', 'error');
+        showErrors([`Could not save shared scene "${state.sceneId}": ${err?.message || 'Check your connection or storage permissions.'}`]);
+      } finally {
+        dom.saveSceneBtn.disabled = false;
+      }
+    }
+
+    async function loadSharedSceneOnce() {
+      if (!state.cloudReady || !state.cloudUserId) return;
+      const docRef = getSharedSceneDocRef(state.sceneId);
+      if (!docRef) return;
+
+      try {
+        setCloudBadge('Loading...', 'idle');
+        const snap = await getDoc(docRef);
+        if (snap.exists()) {
+          applySceneSnapshot(snap.data());
+          setCloudBadge('Synced', 'synced');
+        } else {
+          state.savedSnapshot = null;
+          dom.savedSceneMeta.textContent = 'No saved state yet for this Scene ID';
+          renderExpectedFilesManifest(null);
+          setCloudBadge('Ready', 'synced');
+        }
+      } catch (err) {
+        console.error('Error loading shared scene:', err);
+        setCloudBadge('Load error', 'error');
+        showErrors([`Could not load shared scene "${state.sceneId}": ${err?.message || 'Please try again.'}`]);
+      }
+    }
+
+    function attachSceneSubscription() {
+      if (typeof unsubscribeSceneDoc === 'function') {
+        unsubscribeSceneDoc();
+        unsubscribeSceneDoc = null;
+      }
+      if (!state.cloudReady || !state.cloudUserId || !state.liveSyncEnabled) return;
+
+      const docRef = getSharedSceneDocRef(state.sceneId);
+      if (!docRef) return;
+
+      unsubscribeSceneDoc = onSnapshot(
+        docRef,
+        (snap) => {
+          if (!snap.exists()) {
+            state.savedSnapshot = null;
+            dom.savedSceneMeta.textContent = 'No saved state yet for this Scene ID';
+            renderExpectedFilesManifest(null);
+            setCloudBadge('Ready', 'synced');
+            return;
+          }
+          if (isApplyingRemoteSnapshot) return;
+          applySceneSnapshot(snap.data());
+          setCloudBadge('Synced', 'synced');
+        },
+        (err) => {
+          console.error('Live scene listener error:', err);
+          setCloudBadge('Sync paused', 'error');
+        }
+      );
+    }
+
+    async function initSharedScenePersistence() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          setCloudBadge('Local only', 'idle');
+          dom.savedSceneMeta.textContent = 'Shared storage config unavailable in this environment';
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        state.cloudUserId = auth.currentUser?.uid || null;
+        if (!state.cloudUserId) {
+          setCloudBadge('Auth failed', 'error');
+          return;
+        }
+
+        state.cloudReady = true;
+        dom.saveSceneBtn.disabled = false;
+        dom.loadSceneBtn.disabled = false;
+        setCloudBadge('Ready', 'synced');
+
+        await loadSharedSceneOnce();
+        attachSceneSubscription();
+      } catch (err) {
+        console.error('Shared scene init error:', err);
+        setCloudBadge('Offline', 'error');
+        dom.savedSceneMeta.textContent = 'Could not connect to shared scene store';
+      }
+    }
+
+    // =========================================================================
+    // 2. THREE.JS SCENE, CAMERA, LIGHTING & ORBIT CONTROLS
+    // =========================================================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060b14);
+    scene.fog = new THREE.FogExp2(0x060b14, 0.008);
+
+    const initialWidth = Math.max(dom.canvasContainer.clientWidth, 300);
+    const initialHeight = Math.max(dom.canvasContainer.clientHeight, 300);
+
+    const camera = new THREE.PerspectiveCamera(48, initialWidth / initialHeight, 0.05, 2000);
+    camera.position.set(6, 5, 8);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(initialWidth, initialHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    dom.canvasContainer.innerHTML = '';
+    dom.canvasContainer.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.screenSpacePanning = true;
+    controls.minDistance = 0.3;
+    controls.maxDistance = 400;
+    controls.target.set(0, 0, 0);
+    controls.update();
+
+    const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.65);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.85);
+    hemiLight.position.set(0, 30, 0);
+    scene.add(hemiLight);
+
+    const dirLightMain = new THREE.DirectionalLight(0xffffff, 1.4);
+    dirLightMain.castShadow = true;
+    dirLightMain.shadow.mapSize.width = 2048;
+    dirLightMain.shadow.mapSize.height = 2048;
+    dirLightMain.shadow.camera.near = 1;
+    dirLightMain.shadow.camera.far = 80;
+    const shadowBound = 14;
+    dirLightMain.shadow.camera.left = -shadowBound;
+    dirLightMain.shadow.camera.right = shadowBound;
+    dirLightMain.shadow.camera.top = shadowBound;
+    dirLightMain.shadow.camera.bottom = -shadowBound;
+    scene.add(dirLightMain);
+
+    function updateSunDirection() {
+      const rad = THREE.MathUtils.degToRad(state.sunAngleDeg);
+      const radius = 17;
+      dirLightMain.position.set(
+        Math.cos(rad) * radius,
+        18,
+        Math.sin(rad) * radius
+      );
+    }
+    updateSunDirection();
+
+    const dirLightFill = new THREE.DirectionalLight(0x93c5fd, 0.55);
+    dirLightFill.position.set(-10, 8, -10);
+    scene.add(dirLightFill);
+
+    const gridHelper = new THREE.GridHelper(24, 24, 0x334155, 0x1e293b);
+    gridHelper.position.y = -0.01;
+    scene.add(gridHelper);
+
+    const layersRoot = new THREE.Group();
+    scene.add(layersRoot);
+
+    // =========================================================================
+    // 3. UI HELPERS, CAMERA FIT, NORMALIZATION & LAYER MANAGEMENT
+    // =========================================================================
+    function showStatus(message) {
+      dom.statusText.textContent = message;
+      dom.statusBanner.classList.remove('hidden');
+    }
+
+    function hideStatus() {
+      dom.statusBanner.classList.add('hidden');
+    }
+
+    function showErrors(messages) {
+      if (!messages || messages.length === 0) return;
+      dom.errorMessages.innerHTML = '';
+      messages.forEach((msg) => {
+        const p = document.createElement('p');
+        p.textContent = msg;
+        dom.errorMessages.appendChild(p);
+      });
+      dom.errorBox.classList.remove('hidden');
+    }
+
+    function clearErrors() {
+      dom.errorMessages.innerHTML = '';
+      dom.errorBox.classList.add('hidden');
+    }
+
+    dom.dismissErrorBtn.addEventListener('click', clearErrors);
+
+    /**
+     * Fits the OrbitControls camera cleanly to visible layers in the scene.
+     */
+    function fitCameraToLayers(targetGroup = layersRoot) {
+      try {
+        const box = new THREE.Box3();
+
+        state.layers.forEach((layer) => {
+          if (layer.visible) {
+            box.expandByObject(layer.group);
+          }
+        });
+
+        if (box.isEmpty() && targetGroup.children.length > 0) {
+          box.setFromObject(targetGroup);
+        }
+
+        if (box.isEmpty()) {
+          controls.target.set(0, 0, 0);
+          camera.position.set(6, 5, 8);
+          controls.update();
+          return;
+        }
+
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+
+        const maxDim = Math.max(size.x, size.y, size.z, 0.5);
+        const fovRadians = THREE.MathUtils.degToRad(camera.fov);
+        let distance = (maxDim / 2) / Math.tan(fovRadians / 2);
+        distance *= 1.75;
+
+        const direction = new THREE.Vector3(1, 0.78, 1.05).normalize();
+        const newPos = center.clone().addScaledVector(direction, distance);
+
+        controls.target.copy(center);
+        camera.position.copy(newPos);
+        camera.near = Math.max(0.01, distance / 500);
+        camera.far = Math.max(1000, distance * 25);
+        camera.updateProjectionMatrix();
+        controls.update();
+      } catch (err) {
+        console.warn('Failed to adjust camera:', err);
+      }
+    }
+
+    /**
+     * Focuses the camera on a specific 3D object (such as the active proposed building or an SLPK layer).
+     */
+    function fitCameraToObject(obj3D) {
+      if (!obj3D) return;
+      try {
+        obj3D.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(obj3D);
+        if (box.isEmpty()) return;
+
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+
+        const maxDim = Math.max(size.x, size.y, size.z, 0.5);
+        const fovRadians = THREE.MathUtils.degToRad(camera.fov);
+        const distance = Math.max(1.2, ((maxDim / 2) / Math.tan(fovRadians / 2)) * 1.85);
+
+        const direction = new THREE.Vector3(1, 0.72, 1).normalize();
+        controls.target.copy(center);
+        camera.position.copy(center).addScaledVector(direction, distance);
+        camera.updateProjectionMatrix();
+        controls.update();
+      } catch (err) {
+        console.warn('Failed to focus camera on object:', err);
+      }
+    }
+
+    /**
+     * Normalizes scale, centers X/Z, places bottom at y = 0, and enables shadows/normals.
+     */
+    function normalizeObjectToScene(object3D, targetSize = 6) {
+      object3D.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(object3D);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const maxAxis = Math.max(size.x, size.y, size.z);
+      const scaleFactor = maxAxis > 0 && Number.isFinite(maxAxis) ? targetSize / maxAxis : 1;
+
+      object3D.scale.multiplyScalar(scaleFactor);
+      object3D.updateMatrixWorld(true);
+
+      const scaledBox = new THREE.Box3().setFromObject(object3D);
+      const scaledCenter = new THREE.Vector3();
+      scaledBox.getCenter(scaledCenter);
+
+      object3D.position.x += -scaledCenter.x;
+      object3D.position.z += -scaledCenter.z;
+      object3D.position.y += -scaledBox.min.y;
+      object3D.updateMatrixWorld(true);
+
+      object3D.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+
+          if (child.geometry && !child.geometry.attributes.normal) {
+            child.geometry.computeVertexNormals();
+          }
+
+          if (!child.material) {
+            child.material = new THREE.MeshStandardMaterial({
+              color: 0x38bdf8,
+              roughness: 0.55,
+              metalness: 0.1,
+              side: THREE.DoubleSide
+            });
+          } else {
+            const materials = Array.isArray(child.material) ? child.material : [child.material];
+            materials.forEach((mat) => {
+              mat.side = THREE.DoubleSide;
+              mat.wireframe = state.wireframe;
+              mat.needsUpdate = true;
+            });
+          }
+        } else if (child.isPoints && child.material) {
+          child.material.needsUpdate = true;
+        }
+      });
+
+      return scaleFactor;
+    }
+
+    function applyWireframeToAll() {
+      layersRoot.traverse((child) => {
+        if (child.isMesh && child.material) {
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((m) => {
+            m.wireframe = state.wireframe;
+            m.needsUpdate = true;
+          });
+        }
+      });
+    }
+
+    function applyHeightExaggeration() {
+      state.layers.forEach((layer) => {
+        if (layer.type === 'geotiff' && layer.terrainMesh) {
+          layer.terrainMesh.scale.y = state.heightExaggeration / 1.5;
+        }
+      });
+    }
+
+    function disposeLayerGroup(group) {
+      group.traverse((child) => {
+        if (child.isMesh || child.isPoints || child.isLineSegments || child.isLine) {
+          if (child.geometry) {
+            child.geometry.dispose();
+          }
+          if (child.material) {
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            mats.forEach((mat) => {
+              ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap'].forEach((prop) => {
+                if (mat[prop] && mat[prop].dispose) {
+                  mat[prop].dispose();
+                }
+              });
+              if (mat.dispose) {
+                mat.dispose();
+              }
+            });
+          }
+        }
+      });
+    }
+
+    function renderLayerList() {
+      dom.layerCount.textContent = String(state.layers.length);
+      dom.clearAllBtn.disabled = state.layers.length === 0;
+      dom.sceneStats.textContent = `Layers: ${state.layers.length}`;
+
+      if (state.layers.length === 0) {
+        dom.emptyLayerState.classList.remove('hidden');
+        dom.emptyCanvasOverlay.classList.remove('hidden');
+        Array.from(dom.layerList.children).forEach((el) => {
+          if (el !== dom.emptyLayerState) el.remove();
+        });
+        syncProposalControlsUI();
+        return;
+      }
+
+      dom.emptyLayerState.classList.add('hidden');
+      dom.emptyCanvasOverlay.classList.add('hidden');
+
+      Array.from(dom.layerList.children).forEach((el) => {
+        if (el !== dom.emptyLayerState) el.remove();
+      });
+
+      state.layers.forEach((layer) => {
+        const card = document.createElement('div');
+        card.className = layer.type === 'proposal'
+          ? 'rounded-xl bg-amber-950/25 border border-amber-500/30 p-3 flex items-start justify-between gap-2.5'
+          : 'rounded-xl bg-slate-900/90 border border-slate-800 p-3 flex items-start justify-between gap-2.5';
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0 flex-1';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center gap-2';
+
+        const badge = document.createElement('span');
+        if (layer.type === 'obj') {
+          badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0';
+          badge.textContent = 'OBJ 3D';
+        } else if (layer.type === 'geotiff') {
+          badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0';
+          badge.textContent = 'GEOTIFF';
+        } else if (layer.type === 'slpk') {
+          badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase bg-violet-500/15 text-violet-300 border border-violet-500/30 shrink-0';
+          badge.textContent = 'SLPK I3S';
+        } else {
+          badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase bg-amber-500/20 text-amber-200 border border-amber-400/40 shrink-0';
+          badge.textContent = layer.format === 'slpk' ? 'PROPOSED SLPK' : 'PROPOSED SKP';
+        }
+
+        const nameEl = document.createElement('p');
+        nameEl.className = 'text-xs font-semibold text-slate-100 truncate';
+        nameEl.title = layer.name;
+        nameEl.textContent = layer.name;
+
+        topRow.appendChild(badge);
+        topRow.appendChild(nameEl);
+
+        const metaEl = document.createElement('p');
+        metaEl.className = 'text-[11px] text-slate-400 mt-1 break-words';
+        metaEl.textContent = layer.meta;
+
+        info.appendChild(topRow);
+        info.appendChild(metaEl);
+
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-1 shrink-0';
+
+        const focusBtn = document.createElement('button');
+        focusBtn.type = 'button';
+        focusBtn.title = `Focus camera on ${layer.name}`;
+        focusBtn.setAttribute('aria-label', `Focus camera on ${layer.name}`);
+        focusBtn.className = 'p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-sky-300 border border-slate-800 transition-colors cursor-pointer';
+        focusBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>`;
+        focusBtn.addEventListener('click', () => {
+          if (!layer.visible) {
+            layer.visible = true;
+            layer.group.visible = true;
+            renderLayerList();
+          }
+          if (layer.type === 'proposal') {
+            state.activeProposalId = layer.id;
+            syncProposalControlsUI();
+          }
+          fitCameraToObject(layer.group);
+        });
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.title = layer.visible ? `Hide ${layer.name}` : `Show ${layer.name}`;
+        toggleBtn.setAttribute('aria-label', layer.visible ? `Hide ${layer.name}` : `Show ${layer.name}`);
+        toggleBtn.className = layer.visible
+          ? 'p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition-colors cursor-pointer'
+          : 'p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-500 border border-slate-800 transition-colors cursor-pointer';
+        toggleBtn.innerHTML = layer.visible
+          ? `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>`
+          : `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" /></svg>`;
+
+        toggleBtn.addEventListener('click', () => {
+          layer.visible = !layer.visible;
+          layer.group.visible = layer.visible;
+          renderLayerList();
+          fitCameraToLayers();
+        });
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.title = `Remove ${layer.name}`;
+        deleteBtn.setAttribute('aria-label', `Remove ${layer.name}`);
+        deleteBtn.className = 'p-2 rounded-lg bg-slate-900 hover:bg-rose-950/80 text-slate-400 hover:text-rose-300 border border-slate-800 hover:border-rose-500/40 transition-colors cursor-pointer';
+        deleteBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>`;
+
+        deleteBtn.addEventListener('click', () => {
+          removeLayerById(layer.id);
+        });
+
+        actions.appendChild(focusBtn);
+        actions.appendChild(toggleBtn);
+        actions.appendChild(deleteBtn);
+
+        card.appendChild(info);
+        card.appendChild(actions);
+        dom.layerList.appendChild(card);
+      });
+
+      syncProposalControlsUI();
+    }
+
+    function removeLayerById(id) {
+      const idx = state.layers.findIndex((item) => item.id === id);
+      if (idx === -1) return;
+      const [removed] = state.layers.splice(idx, 1);
+      layersRoot.remove(removed.group);
+      disposeLayerGroup(removed.group);
+      if (state.activeProposalId === id) {
+        const nextProposal = state.layers.find((l) => l.type === 'proposal');
+        state.activeProposalId = nextProposal ? nextProposal.id : null;
+      }
+      renderLayerList();
+      fitCameraToLayers();
+    }
+
+    dom.clearAllBtn.addEventListener('click', () => {
+      while (state.layers.length > 0) {
+        const item = state.layers.pop();
+        layersRoot.remove(item.group);
+        disposeLayerGroup(item.group);
+      }
+      state.activeProposalId = null;
+      renderLayerList();
+      fitCameraToLayers();
+    });
+
+    // =========================================================================
+    // 4. SHARED ASSET MANAGER FOR LOCAL .MTL & TEXTURE FILES
+    // =========================================================================
+    function createAssetManager(fileMapByLowerName, createdBlobUrls) {
+      const manager = new THREE.LoadingManager();
+      manager.setURLModifier((url) => {
+        try {
+          const cleaned = decodeURIComponent(url.split('?')[0]).replace(/\\/g, '/');
+          const baseName = cleaned.split('/').pop().toLowerCase();
+
+          if (fileMapByLowerName.has(baseName)) {
+            const matchedFile = fileMapByLowerName.get(baseName);
+            const blobUrl = URL.createObjectURL(matchedFile);
+            createdBlobUrls.push(blobUrl);
+            return blobUrl;
+          }
+        } catch (e) {
+          console.warn('Asset URL modifier warning:', e);
+        }
+        return url;
+      });
+      return manager;
+    }
+
+    // =========================================================================
+    // 5. .SLPK (SCENE LAYER PACKAGE / I3S) READER & INSPECTOR
+    // =========================================================================
+    function isGzipBytes(bytes) {
+      return bytes && bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+    }
+
+    /**
+     * Decompresses GZIP byte arrays in the browser using DecompressionStream when available,
+     * with a fallback to raw bytes if the environment lacks GZIP support or data is uncompressed.
+     */
+    async function maybeDecompressGzip(bytes) {
+      if (!bytes || !(bytes instanceof Uint8Array)) return new Uint8Array(0);
+      if (!isGzipBytes(bytes)) return bytes;
+
+      if (typeof DecompressionStream === 'function') {
+        try {
+          const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+          const decompressedBuffer = await new Response(stream).arrayBuffer();
+          return new Uint8Array(decompressedBuffer);
+        } catch (err) {
+          console.warn('GZIP decompression fallback triggered:', err);
+          return bytes;
+        }
+      }
+      return bytes;
+    }
+
+    async function readZipEntryBytes(zipEntry) {
+      const rawBytes = await zipEntry.async('uint8array');
+      return maybeDecompressGzip(rawBytes);
+    }
+
+    async function tryParseJsonEntry(zipEntry) {
+      try {
+        const bytes = await readZipEntryBytes(zipEntry);
+        const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes).trim();
+        if (!text) return null;
+        return JSON.parse(text);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    /**
+     * Extracts 3D scene objects (meshes, point clouds, or embedded GLTF/OBJ/DAE) from unpacked
+     * .slpk archive entries, or constructs a bounding/diagnostic proxy when binary I3S layouts
+     * use specialized Esri mesh/point encodings.
+     */
+    async function buildSceneFromSlpkEntries(entries, layerTitle, errors) {
+      const rootGroup = new THREE.Group();
+      rootGroup.name = `slpk_${layerTitle}`;
+
+      let metadataJson = null;
+      let sceneLayerJson = null;
+      const nodeJsons = [];
+      const gltfCandidates = [];
+      const objCandidates = [];
+      const daeCandidates = [];
+      const imageEntries = new Map();
+      const binaryEntries = [];
+
+      for (const entry of entries) {
+        const normPath = entry.name.replace(/\\/g, '/').toLowerCase();
+        const baseName = normPath.split('/').pop();
+
+        if (baseName === 'metadata.json') {
+          metadataJson = await tryParseJsonEntry(entry.zipEntry);
+        } else if (baseName === '3dscenelayer.json' || normPath.endsWith('/3dscenelayer.json')) {
+          sceneLayerJson = await tryParseJsonEntry(entry.zipEntry);
+        } else if (normPath.endsWith('.json') || normPath.endsWith('.json.gz')) {
+          const parsed = await tryParseJsonEntry(entry.zipEntry);
+          if (parsed && (parsed.lodSelection || parsed.children || parsed.resources || parsed.mesh || parsed.geometryData)) {
+            nodeJsons.push({ path: normPath, data: parsed });
+          }
+        } else if (normPath.endsWith('.glb') || normPath.endsWith('.gltf')) {
+          gltfCandidates.push(entry);
+        } else if (normPath.endsWith('.obj')) {
+          objCandidates.push(entry);
+        } else if (normPath.endsWith('.dae')) {
+          daeCandidates.push(entry);
+        } else if (/\.(png|jpg|jpeg|webp)(\.gz)?$/i.test(normPath)) {
+          const imgBytes = await readZipEntryBytes(entry.zipEntry);
+          if (imgBytes.length > 0) {
+            imageEntries.set(baseName.replace(/\.gz$/i, ''), imgBytes);
+          }
+        } else if (/\.(bin|bin\.gz|i3s|pnts|las|laz)(\.gz)?$/i.test(normPath) || normPath.includes('/nodes/')) {
+          binaryEntries.push(entry);
+        }
+      }
+
+      let extractedPrimitives = 0;
+      let extractedVertices = 0;
+      const gltfLoader = new GLTFLoader();
+      const objLoader = new OBJLoader();
+      const colladaLoader = new ColladaLoader();
+
+      // 1. Parse any embedded GLTF/GLB assets inside the archive
+      for (const gltfEntry of gltfCandidates.slice(0, 12)) {
+        try {
+          const bytes = await readZipEntryBytes(gltfEntry.zipEntry);
+          if (bytes.length === 0) continue;
+          const gltf = await new Promise((resolve, reject) => {
+            gltfLoader.parse(bytes.buffer, '', resolve, reject);
+          });
+          const obj = gltf?.scene || (Array.isArray(gltf?.scenes) ? gltf.scenes[0] : null);
+          if (obj) {
+            obj.traverse((c) => {
+              if (c.isMesh && c.geometry) {
+                extractedPrimitives += 1;
+                extractedVertices += c.geometry.attributes.position?.count || 0;
+              }
+            });
+            rootGroup.add(obj);
+          }
+        } catch (e) {
+          console.warn('Skipping SLPK GLTF entry:', gltfEntry.name, e);
+        }
+      }
+
+      // 2. Parse any embedded OBJ assets inside the archive
+      for (const objEntry of objCandidates.slice(0, 12)) {
+        try {
+          const bytes = await readZipEntryBytes(objEntry.zipEntry);
+          const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+          if (!text.trim()) continue;
+          const parsedObj = objLoader.parse(text);
+          let hasGeo = false;
+          parsedObj.traverse((c) => {
+            if (c.isMesh && c.geometry) {
+              hasGeo = true;
+              extractedPrimitives += 1;
+              extractedVertices += c.geometry.attributes.position?.count || 0;
+            }
+          });
+          if (hasGeo) rootGroup.add(parsedObj);
+        } catch (e) {
+          console.warn('Skipping SLPK OBJ entry:', objEntry.name, e);
+        }
+      }
+
+      // 3. Parse any embedded Collada (.dae) assets inside the archive
+      for (const daeEntry of daeCandidates.slice(0, 8)) {
+        try {
+          const bytes = await readZipEntryBytes(daeEntry.zipEntry);
+          const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+          if (!text.trim()) continue;
+          const collada = colladaLoader.parse(text, '');
+          if (collada?.scene) {
+            collada.scene.traverse((c) => {
+              if (c.isMesh && c.geometry) {
+                extractedPrimitives += 1;
+                extractedVertices += c.geometry.attributes.position?.count || 0;
+              }
+            });
+            rootGroup.add(collada.scene);
+          }
+        } catch (e) {
+          console.warn('Skipping SLPK DAE entry:', daeEntry.name, e);
+        }
+      }
+
+      // 4. Inspect node JSONs and attempt lightweight point/vertex extraction if present
+      const nodeBounds = [];
+      for (const nodeItem of nodeJsons) {
+        const d = nodeItem.data;
+        if (Array.isArray(d.mbs) && d.mbs.length >= 4) {
+          nodeBounds.push(d.mbs);
+        }
+        if (Array.isArray(d.obb) && d.obb.length >= 6) {
+          nodeBounds.push(d.obb);
+        }
+      }
+
+      const layerTypeStr = (
+        sceneLayerJson?.layerType ||
+        metadataJson?.layerType ||
+        metadataJson?.name ||
+        'I3S Scene Layer'
+      );
+      const spatialRefWkid = (
+        sceneLayerJson?.spatialReference?.latestWkid ||
+        sceneLayerJson?.spatialReference?.wkid ||
+        metadataJson?.spatialReference?.wkid ||
+        null
+      );
+
+      let usedFallbackProxy = false;
+      if (extractedPrimitives === 0) {
+        usedFallbackProxy = true;
+
+        // Build a structured visual extent frame + representative terrain/massing block
+        // so the user has a spatial anchor and clear diagnostics when binary I3S buffers use
+        // proprietary Esri compressed mesh/point encodings.
+        let extentSpanX = 6;
+        let extentSpanY = 2.4;
+        let extentSpanZ = 6;
+
+        const fullExtent = sceneLayerJson?.fullExtent || metadataJson?.fullExtent;
+        if (fullExtent && typeof fullExtent === 'object') {
+          const dx = Math.abs(Number(fullExtent.xmax) - Number(fullExtent.xmin));
+          const dy = Math.abs(Number(fullExtent.ymax) - Number(fullExtent.ymin));
+          const dz = Math.abs(Number(fullExtent.zmax) - Number(fullExtent.zmin));
+          const maxHoriz = Math.max(dx, dy, 1);
+          if (Number.isFinite(dx) && dx > 0) extentSpanX = Math.max(2.5, Math.min(10, (dx / maxHoriz) * 6));
+          if (Number.isFinite(dy) && dy > 0) extentSpanZ = Math.max(2.5, Math.min(10, (dy / maxHoriz) * 6));
+          if (Number.isFinite(dz) && dz > 0) extentSpanY = Math.max(1.0, Math.min(5.0, (dz / maxHoriz) * 3.5));
+        }
+
+        const proxyGeo = new THREE.BoxGeometry(extentSpanX, extentSpanY, extentSpanZ);
+        const proxyMat = new THREE.MeshStandardMaterial({
+          color: 0x8b5cf6,
+          roughness: 0.45,
+          metalness: 0.15,
+          transparent: true,
+          opacity: 0.35,
+          wireframe: state.wireframe
+        });
+        const proxyMesh = new THREE.Mesh(proxyGeo, proxyMat);
+        proxyMesh.position.y = extentSpanY / 2;
+        proxyMesh.castShadow = true;
+        proxyMesh.receiveShadow = true;
+
+        const edgesGeo = new THREE.EdgesGeometry(proxyGeo);
+        const edgesMat = new THREE.LineBasicMaterial({ color: 0xc4b5fd });
+        const wireEdges = new THREE.LineSegments(edgesGeo, edgesMat);
+        wireEdges.position.copy(proxyMesh.position);
+
+        rootGroup.add(proxyMesh);
+        rootGroup.add(wireEdges);
+
+        const archiveSummary = [
+          `entries: ${entries.length}`,
+          `nodes: ${nodeJsons.length}`,
+          `binaries: ${binaryEntries.length}`,
+          `textures: ${imageEntries.size}`
+        ].join(', ');
+
+        errors.push(
+          `SLPK "${layerTitle}" (${layerTypeStr}) was unpacked (${archiveSummary}), but its binary I3S geometry/point stream uses a specialized compression layout not directly decoded in browser JS. Showing spatial extent bounding volume instead—export to .GLB, .OBJ, or .DAE if full mesh geometry is required.`
+        );
+      }
+
+      const metaParts = [
+        `Type: ${layerTypeStr}`,
+        `${entries.length} archive entries`,
+        `Nodes: ${nodeJsons.length}`,
+        `Binaries: ${binaryEntries.length}`
+      ];
+      if (extractedPrimitives > 0) {
+        metaParts.unshift(`${extractedPrimitives} meshes (${extractedVertices.toLocaleString('en-US')} verts)`);
+      } else if (usedFallbackProxy) {
+        metaParts.push('Extent bounds preview');
+      }
+      if (spatialRefWkid) {
+        metaParts.push(`EPSG:${spatialRefWkid}`);
+      }
+
+      return {
+        group: rootGroup,
+        meta: metaParts.join(' • '),
+        usedFallbackProxy
+      };
+    }
+
+    async function loadSlpkFile(slpkFile, targetRole, errors) {
+      if (!slpkFile || slpkFile.size === 0) {
+        errors.push(`SLPK file "${slpkFile?.name || 'unnamed'}" is empty (0 bytes).`);
+        return;
+      }
+
+      try {
+        const buffer = await slpkFile.arrayBuffer();
+        const zip = await JSZip.loadAsync(buffer);
+        const entries = [];
+
+        zip.forEach((relativePath, zipEntry) => {
+          if (!zipEntry.dir) {
+            entries.push({ name: relativePath, zipEntry });
+          }
+        });
+
+        if (entries.length === 0) {
+          errors.push(`SLPK archive "${slpkFile.name}" contains no files.`);
+          return;
+        }
+
+        const built = await buildSceneFromSlpkEntries(entries, slpkFile.name, errors);
+        const wrapperGroup = new THREE.Group();
+        wrapperGroup.name = slpkFile.name;
+        wrapperGroup.add(built.group);
+
+        normalizeObjectToScene(wrapperGroup, targetRole === 'proposal' ? 3.6 : 6);
+
+        const sizeMb = (slpkFile.size / (1024 * 1024)).toFixed(2);
+        const layerId = state.nextId++;
+
+        if (targetRole === 'proposal') {
+          const existingSiteLayers = state.layers.filter((l) => l.type !== 'proposal');
+          let initialYOffset = 0;
+          if (existingSiteLayers.length > 0) {
+            const siteBox = new THREE.Box3();
+            existingSiteLayers.forEach((l) => siteBox.expandByObject(l.group));
+            if (!siteBox.isEmpty()) {
+              const siteCenter = new THREE.Vector3();
+              siteBox.getCenter(siteCenter);
+              wrapperGroup.position.x = siteCenter.x;
+              wrapperGroup.position.z = siteCenter.z;
+              initialYOffset = Math.max(0, siteBox.max.y * 0.25);
+            }
+          }
+
+          const proposalLayer = {
+            id: layerId,
+            name: slpkFile.name,
+            type: 'proposal',
+            format: 'slpk',
+            group: wrapperGroup,
+            visible: true,
+            meta: `${built.meta} • ${sizeMb} MB`,
+            transform: {
+              basePos: {
+                x: wrapperGroup.position.x,
+                y: wrapperGroup.position.y,
+                z: wrapperGroup.position.z
+              },
+              x: 0,
+              y: Number(initialYOffset.toFixed(2)),
+              z: 0,
+              yawDeg: 0,
+              scale: 1,
+              opacity: 1
+            }
+          };
+
+          layersRoot.add(wrapperGroup);
+          state.layers.push(proposalLayer);
+          state.activeProposalId = layerId;
+          applySavedManifestToLayer(proposalLayer);
+          applyProposalTransform(proposalLayer);
+        } else {
+          const siteLayer = {
+            id: layerId,
+            name: slpkFile.name,
+            type: 'slpk',
+            format: 'slpk',
+            group: wrapperGroup,
+            visible: true,
+            meta: `${built.meta} • ${sizeMb} MB`
+          };
+          layersRoot.add(wrapperGroup);
+          state.layers.push(siteLayer);
+          applySavedManifestToLayer(siteLayer);
+        }
+      } catch (err) {
+        console.error('Error reading .SLPK archive:', err);
+        errors.push(`Failed to open .SLPK file "${slpkFile.name}": ${err?.message || 'Ensure it is a valid ZIP-based Scene Layer Package (.slpk).'}`);
+      }
+    }
+
+    // =========================================================================
+    // 6. SKETCHUP 3D PROPOSED BUILDING (.DAE / .GLB / .GLTF / .OBJ / .SLPK)
+    // =========================================================================
+    function getProposalLayers() {
+      return state.layers.filter((l) => l.type === 'proposal');
+    }
+
+    function getActiveProposalLayer() {
+      const proposals = getProposalLayers();
+      if (proposals.length === 0) return null;
+      const found = proposals.find((p) => p.id === state.activeProposalId);
+      if (found) return found;
+      state.activeProposalId = proposals[0].id;
+      return proposals[0];
+    }
+
+    function applyProposalOpacity(layer, opacityValue) {
+      if (!layer || !layer.group) return;
+      const clamped = Math.max(0.05, Math.min(1, Number(opacityValue)));
+      layer.group.traverse((child) => {
+        if (child.isMesh && child.material) {
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((mat) => {
+            if (typeof mat.userData.__baseOpacity !== 'number') {
+              mat.userData.__baseOpacity = typeof mat.opacity === 'number' ? mat.opacity : 1;
+            }
+            const effectiveOpacity = mat.userData.__baseOpacity * clamped;
+            mat.opacity = effectiveOpacity;
+            if (typeof mat.userData.__wasTransparent !== 'boolean') {
+              mat.userData.__wasTransparent = Boolean(mat.transparent);
+            }
+            mat.transparent = effectiveOpacity < 0.999 || Boolean(mat.userData.__wasTransparent);
+            mat.needsUpdate = true;
+          });
+        }
+      });
+    }
+
+    function applyProposalTransform(layer) {
+      if (!layer || !layer.group || !layer.transform) return;
+      const { basePos, x, y, z, yawDeg, scale, opacity } = layer.transform;
+      layer.group.position.set(
+        basePos.x + Number(x),
+        basePos.y + Number(y),
+        basePos.z + Number(z)
+      );
+      layer.group.rotation.y = THREE.MathUtils.degToRad(Number(yawDeg));
+      layer.group.scale.setScalar(Number(scale));
+      layer.group.visible = Boolean(layer.visible);
+      applyProposalOpacity(layer, opacity);
+      layer.group.updateMatrixWorld(true);
+    }
+
+    function syncProposalControlsUI() {
+      const proposals = getProposalLayers();
+      const active = getActiveProposalLayer();
+      const hasActive = Boolean(active);
+
+      dom.proposalSelect.disabled = proposals.length === 0;
+      dom.proposalFitBtn.disabled = !hasActive;
+      dom.proposalResetBtn.disabled = !hasActive;
+      dom.proposalVisibilityBtn.disabled = !hasActive;
+      dom.proposalRemoveBtn.disabled = !hasActive;
+
+      [
+        dom.proposalXSlider,
+        dom.proposalYSlider,
+        dom.proposalZSlider,
+        dom.proposalYawSlider,
+        dom.proposalScaleSlider,
+        dom.proposalOpacitySlider
+      ].forEach((slider) => {
+        slider.disabled = !hasActive;
+      });
+
+      dom.proposalSelect.innerHTML = '';
+      if (proposals.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'No proposed building uploaded';
+        dom.proposalSelect.appendChild(opt);
+        dom.proposalVisibilityLabel.textContent = 'Visible: Active';
+        dom.proposalXValue.textContent = '0.00';
+        dom.proposalYValue.textContent = '0.00';
+        dom.proposalZValue.textContent = '0.00';
+        dom.proposalYawValue.textContent = '0°';
+        dom.proposalScaleValue.textContent = '1.00x';
+        dom.proposalOpacityValue.textContent = '100%';
+        return;
+      }
+
+      proposals.forEach((p) => {
+        const opt = document.createElement('option');
+        opt.value = String(p.id);
+        opt.textContent = `${p.name} (${p.format.toUpperCase()})`;
+        if (active && p.id === active.id) opt.selected = true;
+        dom.proposalSelect.appendChild(opt);
+      });
+
+      const t = active.transform;
+      dom.proposalXSlider.value = String(t.x);
+      dom.proposalYSlider.value = String(t.y);
+      dom.proposalZSlider.value = String(t.z);
+      dom.proposalYawSlider.value = String(t.yawDeg);
+      dom.proposalScaleSlider.value = String(t.scale);
+      dom.proposalOpacitySlider.value = String(t.opacity);
+
+      dom.proposalXValue.textContent = `${Number(t.x) >= 0 ? '+' : ''}${Number(t.x).toFixed(2)}`;
+      dom.proposalYValue.textContent = `${Number(t.y) >= 0 ? '+' : ''}${Number(t.y).toFixed(2)}`;
+      dom.proposalZValue.textContent = `${Number(t.z) >= 0 ? '+' : ''}${Number(t.z).toFixed(2)}`;
+      dom.proposalYawValue.textContent = `${Number(t.yawDeg)}°`;
+      dom.proposalScaleValue.textContent = `${Number(t.scale).toFixed(2)}x`;
+      dom.proposalOpacityValue.textContent = `${Math.round(Number(t.opacity) * 100)}%`;
+      dom.proposalVisibilityLabel.textContent = active.visible ? 'Visible: Active' : 'Hidden: Active';
+    }
+
+    function registerProposalModel(rawObject, fileName, formatLabel, fileSizeBytes, extraNote, createdBlobUrls, errors) {
+      let meshCount = 0;
+      let vertexCount = 0;
+
+      rawObject.traverse((child) => {
+        if (child.isMesh && child.geometry) {
+          meshCount += 1;
+          const posAttr = child.geometry.attributes.position;
+          if (posAttr) vertexCount += posAttr.count;
+        }
+      });
+
+      if (meshCount === 0 || vertexCount === 0) {
+        errors.push(`Proposed building "${fileName}" does not contain any renderable 3D mesh geometry.`);
+        return;
+      }
+
+      const wrapperGroup = new THREE.Group();
+      wrapperGroup.name = `proposal_${fileName}`;
+      wrapperGroup.add(rawObject);
+
+      normalizeObjectToScene(wrapperGroup, 3.6);
+
+      const existingSiteLayers = state.layers.filter((l) => l.type !== 'proposal');
+      let initialYOffset = 0;
+      if (existingSiteLayers.length > 0) {
+        const siteBox = new THREE.Box3();
+        existingSiteLayers.forEach((l) => siteBox.expandByObject(l.group));
+        if (!siteBox.isEmpty()) {
+          const siteCenter = new THREE.Vector3();
+          siteBox.getCenter(siteCenter);
+          wrapperGroup.position.x = siteCenter.x;
+          wrapperGroup.position.z = siteCenter.z;
+          initialYOffset = Math.max(0, siteBox.max.y * 0.25);
+        }
+      }
+
+      const basePos = {
+        x: wrapperGroup.position.x,
+        y: wrapperGroup.position.y,
+        z: wrapperGroup.position.z
+      };
+
+      const layerId = state.nextId++;
+      const layerObj = {
+        id: layerId,
+        name: fileName,
+        type: 'proposal',
+        format: formatLabel,
+        group: wrapperGroup,
+        visible: true,
+        meta: `${meshCount} meshes • ${vertexCount.toLocaleString('en-US')} vertices • ${(fileSizeBytes / 1024).toFixed(1)} KB${extraNote ? ` • ${extraNote}` : ''}`,
+        transform: {
+          basePos,
+          x: 0,
+          y: Number(initialYOffset.toFixed(2)),
+          z: 0,
+          yawDeg: 0,
+          scale: 1,
+          opacity: 1
+        }
+      };
+
+      layersRoot.add(wrapperGroup);
+      state.layers.push(layerObj);
+      state.activeProposalId = layerId;
+      applySavedManifestToLayer(layerObj);
+      applyProposalTransform(layerObj);
+
+      if (Array.isArray(createdBlobUrls)) {
+        createdBlobUrls.forEach((u) => URL.revokeObjectURL(u));
+      }
+    }
+
+    function applySavedManifestToLayer(layer) {
+      const manifests = Array.isArray(state.savedSnapshot?.layersManifest)
+        ? state.savedSnapshot.layersManifest
+        : [];
+      const match = manifests.find((m) => String(m.name || '').toLowerCase() === layer.name.toLowerCase());
+      if (!match) return;
+
+      if (typeof match.visible === 'boolean') {
+        layer.visible = match.visible;
+        layer.group.visible = match.visible;
+      }
+      if (layer.type === 'proposal' && match.transform && layer.transform) {
+        layer.transform.x = Number(match.transform.x ?? layer.transform.x);
+        layer.transform.y = Number(match.transform.y ?? layer.transform.y);
+        layer.transform.z = Number(match.transform.z ?? layer.transform.z);
+        layer.transform.yawDeg = Number(match.transform.yawDeg ?? layer.transform.yawDeg);
+        layer.transform.scale = Number(match.transform.scale ?? layer.transform.scale);
+        layer.transform.opacity = Number(match.transform.opacity ?? layer.transform.opacity);
+      }
+    }
+
+    async function loadProposalBuildingFile(file, allFilesMap, errors) {
+      if (!file || file.size === 0) {
+        errors.push(`Proposed building file "${file?.name || 'unnamed'}" is empty (0 bytes).`);
+        return;
+      }
+
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.slpk')) {
+        await loadSlpkFile(file, 'proposal', errors);
+        return;
+      }
+
+      const createdBlobUrls = [];
+      const manager = createAssetManager(allFilesMap, createdBlobUrls);
+
+      try {
+        if (lower.endsWith('.dae')) {
+          const daeText = await file.text();
+          if (!daeText || !daeText.trim()) {
+            errors.push(`Collada file (.dae) "${file.name}" does not contain valid XML/DAE data.`);
+            return;
+          }
+          const colladaLoader = new ColladaLoader(manager);
+          const collada = colladaLoader.parse(daeText, '');
+          const sceneObj = collada?.scene;
+          if (!sceneObj) {
+            errors.push(`Failed to extract a 3D scene from Collada file "${file.name}".`);
+            return;
+          }
+          registerProposalModel(sceneObj, file.name, 'dae', file.size, 'SketchUp Collada', createdBlobUrls, errors);
+          return;
+        }
+
+        if (lower.endsWith('.glb') || lower.endsWith('.gltf')) {
+          const gltfLoader = new GLTFLoader(manager);
+          const buffer = await file.arrayBuffer();
+          const gltf = await new Promise((resolve, reject) => {
+            gltfLoader.parse(buffer, '', resolve, reject);
+          });
+          const rootScene = gltf?.scene || (Array.isArray(gltf?.scenes) ? gltf.scenes[0] : null);
+          if (!rootScene) {
+            errors.push(`File "${file.name}" does not contain a valid 3D scene.`);
+            return;
+          }
+          const fmt = lower.endsWith('.glb') ? 'glb' : 'gltf';
+          registerProposalModel(rootScene, file.name, fmt, file.size, '3D Model', createdBlobUrls, errors);
+          return;
+        }
+
+        if (lower.endsWith('.obj')) {
+          const objText = await file.text();
+          if (!objText || !objText.trim()) {
+            errors.push(`Proposed building .OBJ file "${file.name}" is empty or invalid.`);
+            return;
+          }
+          const baseNameNoExt = file.name.replace(/\.obj$/i, '').toLowerCase();
+          let matchedMtlFile = null;
+          const mtllibMatch = objText.match(/^\s*mtllib\s+(.+)$/im);
+          if (mtllibMatch && mtllibMatch[1]) {
+            const mtlRefName = mtllibMatch[1].trim().replace(/\\/g, '/').split('/').pop().toLowerCase();
+            if (allFilesMap.has(mtlRefName)) {
+              matchedMtlFile = allFilesMap.get(mtlRefName);
+            }
+          }
+          if (!matchedMtlFile && allFilesMap.has(`${baseNameNoExt}.mtl`)) {
+            matchedMtlFile = allFilesMap.get(`${baseNameNoExt}.mtl`);
+          }
+
+          let loadedObj = null;
+          let note = 'Building OBJ';
+          if (matchedMtlFile) {
+            const mtlText = await matchedMtlFile.text();
+            if (mtlText && mtlText.trim()) {
+              const mtlLoader = new MTLLoader(manager);
+              const materials = mtlLoader.parse(mtlText, '');
+              materials.preload();
+              const objLoader = new OBJLoader(manager);
+              objLoader.setMaterials(materials);
+              loadedObj = objLoader.parse(objText);
+              note = `OBJ + MTL (${matchedMtlFile.name})`;
+            }
+          }
+          if (!loadedObj) {
+            const objLoader = new OBJLoader(manager);
+            loadedObj = objLoader.parse(objText);
+          }
+
+          registerProposalModel(loadedObj, file.name, 'obj', file.size, note, createdBlobUrls, errors);
+          return;
+        }
+
+        errors.push(`Unsupported proposed building format for "${file.name}".`);
+      } catch (err) {
+        console.error('Error loading proposed building:', err);
+        errors.push(`Failed to load proposed building "${file.name}": ${err?.message || 'Ensure the exported 3D model is valid and not corrupted.'}`);
+        createdBlobUrls.forEach((u) => URL.revokeObjectURL(u));
+      }
+    }
+
+    async function handleProposalFiles(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      clearErrors();
+
+      const files = Array.from(fileList);
+      const errors = [];
+      const fileMapByLowerName = new Map();
+      files.forEach((f) => fileMapByLowerName.set(f.name.toLowerCase(), f));
+
+      const proposalModels = [];
+      const skpFiles = [];
+
+      files.forEach((f) => {
+        const lower = f.name.toLowerCase();
+        if (lower.endsWith('.skp')) {
+          skpFiles.push(f);
+        } else if (
+          lower.endsWith('.dae') ||
+          lower.endsWith('.glb') ||
+          lower.endsWith('.gltf') ||
+          lower.endsWith('.obj') ||
+          lower.endsWith('.slpk')
+        ) {
+          proposalModels.push(f);
+        } else if (
+          lower.endsWith('.mtl') ||
+          lower.endsWith('.png') ||
+          lower.endsWith('.jpg') ||
+          lower.endsWith('.jpeg') ||
+          lower.endsWith('.webp')
+        ) {
+          // Companion material & texture files
+        } else {
+          errors.push(`Unsupported proposed building file "${f.name}". Please use .dae, .glb, .gltf, .obj, or .slpk.`);
+        }
+      });
+
+      if (skpFiles.length > 0) {
+        skpFiles.forEach((skp) => {
+          errors.push(
+            `Native SketchUp file "${skp.name}" (.skp) cannot be opened directly in the browser. In SketchUp, go to File > Export > 3D Model and export as .DAE (Collada), .GLB/.GLTF, or .OBJ, then upload that exported file here.`
+          );
+        });
+      }
+
+      if (proposalModels.length === 0) {
+        if (errors.length > 0) showErrors(errors);
+        dom.proposalFileInput.value = '';
+        return;
+      }
+
+      try {
+        for (const modelFile of proposalModels) {
+          showStatus(`Loading proposed building: ${modelFile.name}...`);
+          await loadProposalBuildingFile(modelFile, fileMapByLowerName, errors);
+        }
+        renderLayerList();
+        const active = getActiveProposalLayer();
+        if (active) {
+          fitCameraToObject(active.group);
+        } else {
+          fitCameraToLayers();
+        }
+      } catch (err) {
+        console.error('Proposed building upload error:', err);
+        errors.push(`Error while processing proposed building: ${err?.message || 'Please try again.'}`);
+      } finally {
+        hideStatus();
+        dom.proposalFileInput.value = '';
+        if (errors.length > 0) showErrors(errors);
+      }
+    }
+
+    dom.proposalFileInput.addEventListener('change', (e) => handleProposalFiles(e.target.files));
+
+    ['dragenter', 'dragover'].forEach((evName) => {
+      dom.proposalDropZone.addEventListener(evName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dom.proposalDropZone.classList.add('border-amber-400', 'bg-amber-950/30');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((evName) => {
+      dom.proposalDropZone.addEventListener(evName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dom.proposalDropZone.classList.remove('border-amber-400', 'bg-amber-950/30');
+      });
+    });
+
+    dom.proposalDropZone.addEventListener('drop', (e) => {
+      const dropped = e.dataTransfer?.files;
+      if (dropped && dropped.length > 0) handleProposalFiles(dropped);
+    });
+
+    dom.proposalSelect.addEventListener('change', (e) => {
+      const selectedId = Number(e.target.value);
+      if (Number.isFinite(selectedId) && selectedId > 0) {
+        state.activeProposalId = selectedId;
+        syncProposalControlsUI();
+      }
+    });
+
+    dom.proposalFitBtn.addEventListener('click', () => {
+      const active = getActiveProposalLayer();
+      if (active) fitCameraToObject(active.group);
+    });
+
+    dom.proposalResetBtn.addEventListener('click', () => {
+      const active = getActiveProposalLayer();
+      if (!active) return;
+      active.transform.x = 0;
+      active.transform.y = 0;
+      active.transform.z = 0;
+      active.transform.yawDeg = 0;
+      active.transform.scale = 1;
+      active.transform.opacity = 1;
+      applyProposalTransform(active);
+      syncProposalControlsUI();
+    });
+
+    dom.proposalVisibilityBtn.addEventListener('click', () => {
+      const active = getActiveProposalLayer();
+      if (!active) return;
+      active.visible = !active.visible;
+      active.group.visible = active.visible;
+      renderLayerList();
+      fitCameraToLayers();
+    });
+
+    dom.proposalRemoveBtn.addEventListener('click', () => {
+      const active = getActiveProposalLayer();
+      if (!active) return;
+      removeLayerById(active.id);
+    });
+
+    dom.proposalXSlider.addEventListener('input', (e) => {
+      const active = getActiveProposalLayer();
+      if (!active) return;
+      const val = parseFloat(e.target.value);
+      if (Number.isFinite(val)) {
+        active.transform.x = val;
+        applyProposalTransform(active);
+        syncProposalControlsUI();
+      }
+    });
+
+    dom.proposalYSlider.addEventListener('input', (e) => {
+      const active = getActiveProposalLayer();
+      if (!active) return;
+      const val = parseFloat(e.target.value);
+      if (Number.isFinite(val)) {
+        active.transform.y = val;
+        applyProposalTransform(active);
+        syncProposalControlsUI();
+      }
+    });
+
+    dom.proposalZSlider.addEventListener('input', (e) => {
+      const active = getActiveProposalLayer();
+      if (!active) return;
+      const val = parseFloat(e.target.value);
+      if (Number.isFinite(val)) {
+        active.transform.z = val;
+        applyProposalTransform(active);
+        syncProposalControlsUI();
+      }
+    });
+
+    dom.proposalYawSlider.addEventListener('input', (e) => {
+      const active = getActiveProposalLayer();
+      if (!active) return;
+      const val = parseFloat(e.target.value);
+      if (Number.isFinite(val)) {
+        active.transform.yawDeg = val;
+        applyProposalTransform(active);
+        syncProposalControlsUI();
+      }
+    });
+
+    dom.proposalScaleSlider.addEventListener('input', (e) => {
+      const active = getActiveProposalLayer();
+      if (!active) return;
+      const val = parseFloat(e.target.value);
+      if (Number.isFinite(val)) {
+        active.transform.scale = val;
+        applyProposalTransform(active);
+        syncProposalControlsUI();
+      }
+    });
+
+    dom.proposalOpacitySlider.addEventListener('input', (e) => {
+      const active = getActiveProposalLayer();
+      if (!active) return;
+      const val = parseFloat(e.target.value);
+      if (Number.isFinite(val)) {
+        active.transform.opacity = val;
+        applyProposalTransform(active);
+        syncProposalControlsUI();
+      }
+    });
+
+    // =========================================================================
+    // 7. .OBJ LOADER (+ OPTIONAL .MTL & TEXTURES)
+    // =========================================================================
+    async function loadObjFile(objFile, allFilesMap, errors) {
+      const createdBlobUrls = [];
+      try {
+        if (objFile.size === 0) {
+          errors.push(`File "${objFile.name}" is empty (0 bytes) and cannot be displayed.`);
+          return;
+        }
+
+        const objText = await objFile.text();
+        if (!objText || !objText.trim()) {
+          errors.push(`File "${objFile.name}" does not contain valid .OBJ data.`);
+          return;
+        }
+
+        const baseNameNoExt = objFile.name.replace(/\.obj$/i, '').toLowerCase();
+
+        let matchedMtlFile = null;
+        const mtllibMatch = objText.match(/^\s*mtllib\s+(.+)$/im);
+        if (mtllibMatch && mtllibMatch[1]) {
+          const mtlRefName = mtllibMatch[1].trim().replace(/\\/g, '/').split('/').pop().toLowerCase();
+          if (allFilesMap.has(mtlRefName)) {
+            matchedMtlFile = allFilesMap.get(mtlRefName);
+          }
+        }
+        if (!matchedMtlFile && allFilesMap.has(`${baseNameNoExt}.mtl`)) {
+          matchedMtlFile = allFilesMap.get(`${baseNameNoExt}.mtl`);
+        }
+
+        const manager = createAssetManager(allFilesMap, createdBlobUrls);
+        let loadedObject = null;
+        let usedMtl = false;
+
+        if (matchedMtlFile) {
+          const mtlText = await matchedMtlFile.text();
+          if (mtlText && mtlText.trim()) {
+            const mtlLoader = new MTLLoader(manager);
+            const materials = mtlLoader.parse(mtlText, '');
+            materials.preload();
+
+            const objLoader = new OBJLoader(manager);
+            objLoader.setMaterials(materials);
+            loadedObject = objLoader.parse(objText);
+            usedMtl = true;
+          } else {
+            errors.push(`Material file "${matchedMtlFile.name}" is empty; displaying "${objFile.name}" with a default material.`);
+          }
+        }
+
+        if (!loadedObject) {
+          const objLoader = new OBJLoader(manager);
+          loadedObject = objLoader.parse(objText);
+        }
+
+        let meshCount = 0;
+        let vertexCount = 0;
+        loadedObject.traverse((child) => {
+          if (child.isMesh && child.geometry) {
+            meshCount += 1;
+            const posAttr = child.geometry.attributes.position;
+            if (posAttr) vertexCount += posAttr.count;
+          }
+        });
+
+        if (meshCount === 0 || vertexCount === 0) {
+          errors.push(`File "${objFile.name}" does not contain any renderable 3D mesh geometry.`);
+          return;
+        }
+
+        const wrapperGroup = new THREE.Group();
+        wrapperGroup.name = objFile.name;
+        wrapperGroup.add(loadedObject);
+
+        normalizeObjectToScene(wrapperGroup, 6);
+        layersRoot.add(wrapperGroup);
+
+        const sizeKb = (objFile.size / 1024).toFixed(1);
+        const mtlNote = usedMtl ? ` • MTL: ${matchedMtlFile.name}` : ' • Default material';
+        const objLayer = {
+          id: state.nextId++,
+          name: objFile.name,
+          type: 'obj',
+          group: wrapperGroup,
+          visible: true,
+          meta: `${meshCount} meshes • ${vertexCount.toLocaleString('en-US')} vertices • ${sizeKb} KB${mtlNote}`
+        };
+        state.layers.push(objLayer);
+        applySavedManifestToLayer(objLayer);
+      } catch (err) {
+        console.error('Error processing .OBJ:', err);
+        errors.push(`Failed to process .OBJ file "${objFile.name}": ${err?.message || 'The file may be corrupted or incomplete.'}`);
+      } finally {
+        createdBlobUrls.forEach((url) => URL.revokeObjectURL(url));
+      }
+    }
+
+    // =========================================================================
+    // 8. GEOTIFF (.TIF / .TIFF) ELEVATION & RASTER 3D SURFACE GENERATOR
+    // =========================================================================
+    function sampleTerrainColor(t, targetColor) {
+      const clamped = Math.max(0, Math.min(1, t));
+      if (clamped < 0.25) {
+        const k = clamped / 0.25;
+        targetColor.setRGB(
+          THREE.MathUtils.lerp(0.08, 0.14, k),
+          THREE.MathUtils.lerp(0.28, 0.56, k),
+          THREE.MathUtils.lerp(0.55, 0.42, k)
+        );
+      } else if (clamped < 0.65) {
+        const k = (clamped - 0.25) / 0.40;
+        targetColor.setRGB(
+          THREE.MathUtils.lerp(0.14, 0.72, k),
+          THREE.MathUtils.lerp(0.56, 0.58, k),
+          THREE.MathUtils.lerp(0.42, 0.24, k)
+        );
+      } else {
+        const k = (clamped - 0.65) / 0.35;
+        targetColor.setRGB(
+          THREE.MathUtils.lerp(0.72, 0.95, k),
+          THREE.MathUtils.lerp(0.58, 0.96, k),
+          THREE.MathUtils.lerp(0.24, 0.98, k)
+        );
+      }
+    }
+
+    async function loadGeoTiffFile(tifFile, errors) {
+      try {
+        if (tifFile.size === 0) {
+          errors.push(`File "${tifFile.name}" is empty (0 bytes) and cannot be read.`);
+          return;
+        }
+
+        const arrayBuffer = await tifFile.arrayBuffer();
+        const tiff = await fromArrayBuffer(arrayBuffer);
+        const imageCount = await tiff.getImageCount();
+
+        if (!imageCount || imageCount < 1) {
+          errors.push(`File "${tifFile.name}" does not contain a valid raster image.`);
+          return;
+        }
+
+        const image = await tiff.getImage();
+        const rawWidth = image.getWidth();
+        const rawHeight = image.getHeight();
+        const samplesPerPixel = image.getSamplesPerPixel();
+
+        if (!rawWidth || !rawHeight || rawWidth < 2 || rawHeight < 2) {
+          errors.push(`Raster dimensions for "${tifFile.name}" (${rawWidth}x${rawHeight}) are too small for a 3D surface.`);
+          return;
+        }
+
+        const maxGridDim = 260;
+        const step = Math.max(1, Math.ceil(Math.max(rawWidth, rawHeight) / maxGridDim));
+        const gridCols = Math.max(2, Math.floor(rawWidth / step));
+        const gridRows = Math.max(2, Math.floor(rawHeight / step));
+
+        const rasters = await image.readRasters({ interleave: false });
+        const band0 = rasters[0];
+        const band1 = samplesPerPixel >= 3 ? rasters[1] : null;
+        const band2 = samplesPerPixel >= 3 ? rasters[2] : null;
+
+        if (!band0 || band0.length === 0) {
+          errors.push(`Pixel raster data for "${tifFile.name}" is empty or unreadable.`);
+          return;
+        }
+
+        const noDataValue = image.getGDALNoData();
+
+        let minVal = Infinity;
+        let maxVal = -Infinity;
+        const sampledValues = new Float32Array(gridCols * gridRows);
+
+        for (let r = 0; r < gridRows; r++) {
+          const srcY = Math.min(rawHeight - 1, r * step);
+          for (let c = 0; c < gridCols; c++) {
+            const srcX = Math.min(rawWidth - 1, c * step);
+            const srcIdx = srcY * rawWidth + srcX;
+            const val = Number(band0[srcIdx]);
+
+            const isNoData =
+              !Number.isFinite(val) ||
+              (noDataValue !== null && noDataValue !== undefined && Number(val) === Number(noDataValue));
+
+            const cleanVal = isNoData ? NaN : val;
+            sampledValues[r * gridCols + c] = cleanVal;
+
+            if (!Number.isNaN(cleanVal)) {
+              if (cleanVal < minVal) minVal = cleanVal;
+              if (cleanVal > maxVal) maxVal = cleanVal;
+            }
+          }
+        }
+
+        if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) {
+          errors.push(`All pixel values in "${tifFile.name}" are NoData or invalid.`);
+          return;
+        }
+
+        const fallbackHeight = minVal;
+        for (let i = 0; i < sampledValues.length; i++) {
+          if (Number.isNaN(sampledValues[i])) {
+            sampledValues[i] = fallbackHeight;
+          }
+        }
+
+        const span = maxVal - minVal;
+        const planeWidth = 7.5;
+        const planeDepth = 7.5 * (gridRows / Math.max(1, gridCols));
+        const baseReliefHeight = 1.35;
+
+        const geometry = new THREE.PlaneGeometry(
+          planeWidth,
+          planeDepth,
+          gridCols - 1,
+          gridRows - 1
+        );
+        geometry.rotateX(-Math.PI / 2);
+
+        const posAttr = geometry.attributes.position;
+        const colors = new Float32Array(posAttr.count * 3);
+        const tempColor = new THREE.Color();
+
+        const hasRgbBands = Boolean(band1 && band2);
+        let rgbMax = 1;
+        if (hasRgbBands) {
+          for (let i = 0; i < Math.min(band0.length, 4000); i++) {
+            const v0 = Number(band0[i]);
+            const v1 = Number(band1[i]);
+            const v2 = Number(band2[i]);
+            if (Number.isFinite(v0) && v0 > rgbMax) rgbMax = v0;
+            if (Number.isFinite(v1) && v1 > rgbMax) rgbMax = v1;
+            if (Number.isFinite(v2) && v2 > rgbMax) rgbMax = v2;
+          }
+          if (rgbMax <= 1) rgbMax = 1;
+          else if (rgbMax <= 255) rgbMax = 255;
+          else if (rgbMax <= 65535) rgbMax = 65535;
+        }
+
+        for (let r = 0; r < gridRows; r++) {
+          const srcY = Math.min(rawHeight - 1, r * step);
+          for (let c = 0; c < gridCols; c++) {
+            const idx = r * gridCols + c;
+            const norm = span > 0 ? (sampledValues[idx] - minVal) / span : 0.5;
+            const heightY = norm * baseReliefHeight;
+
+            posAttr.setY(idx, heightY);
+
+            if (hasRgbBands) {
+              const srcIdx = srcY * rawWidth + Math.min(rawWidth - 1, c * step);
+              const rCol = Math.max(0, Math.min(1, Number(band0[srcIdx]) / rgbMax));
+              const gCol = Math.max(0, Math.min(1, Number(band1[srcIdx]) / rgbMax));
+              const bCol = Math.max(0, Math.min(1, Number(band2[srcIdx]) / rgbMax));
+              colors[idx * 3] = rCol;
+              colors[idx * 3 + 1] = gCol;
+              colors[idx * 3 + 2] = bCol;
+            } else {
+              sampleTerrainColor(norm, tempColor);
+              colors[idx * 3] = tempColor.r;
+              colors[idx * 3 + 1] = tempColor.g;
+              colors[idx * 3 + 2] = tempColor.b;
+            }
+          }
+        }
+
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geometry.computeVertexNormals();
+
+        const material = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.65,
+          metalness: 0.05,
+          wireframe: state.wireframe,
+          side: THREE.DoubleSide
+        });
+
+        const terrainMesh = new THREE.Mesh(geometry, material);
+        terrainMesh.name = `${tifFile.name}_terrain`;
+        terrainMesh.castShadow = true;
+        terrainMesh.receiveShadow = true;
+        terrainMesh.scale.y = state.heightExaggeration / 1.5;
+
+        const wrapperGroup = new THREE.Group();
+        wrapperGroup.name = tifFile.name;
+        wrapperGroup.add(terrainMesh);
+
+        wrapperGroup.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(wrapperGroup);
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        wrapperGroup.position.x += -center.x;
+        wrapperGroup.position.z += -center.z;
+        wrapperGroup.position.y += -box.min.y;
+        wrapperGroup.updateMatrixWorld(true);
+
+        layersRoot.add(wrapperGroup);
+
+        let crsText = '';
+        try {
+          const geoKeys = image.getGeoKeys();
+          if (geoKeys && (geoKeys.ProjectedCSTypeGeoKey || geoKeys.GeographicTypeGeoKey)) {
+            const code = geoKeys.ProjectedCSTypeGeoKey || geoKeys.GeographicTypeGeoKey;
+            crsText = ` • EPSG:${code}`;
+          }
+        } catch (_) {
+          // Ignore if GeoKeys metadata is absent
+        }
+
+        const minStr = Number.isInteger(minVal) ? minVal : minVal.toFixed(2);
+        const maxStr = Number.isInteger(maxVal) ? maxVal : maxVal.toFixed(2);
+        const sampledNote = step > 1 ? ` (grid ${gridCols}x${gridRows})` : '';
+
+        const tifLayer = {
+          id: state.nextId++,
+          name: tifFile.name,
+          type: 'geotiff',
+          group: wrapperGroup,
+          terrainMesh,
+          visible: true,
+          meta: `Dimensions: ${rawWidth} × ${rawHeight} px${sampledNote} • ${samplesPerPixel} band(s)${crsText} • Range: ${minStr} to ${maxStr}`
+        };
+        state.layers.push(tifLayer);
+        applySavedManifestToLayer(tifLayer);
+      } catch (err) {
+        console.error('Error processing GeoTIFF:', err);
+        errors.push(`Failed to read .TIF/.TIFF file "${tifFile.name}": ${err?.message || 'The file may not be a valid GeoTIFF/TIFF or may be corrupted.'}`);
+      }
+    }
+
+    // =========================================================================
+    // 9. SITE / GEOTIFF / SLPK FILE UPLOAD HANDLING
+    // =========================================================================
+    async function handleIncomingFiles(fileList) {
+      if (!fileList || fileList.length === 0) return;
+
+      clearErrors();
+      const files = Array.from(fileList);
+      const errors = [];
+
+      const fileMapByLowerName = new Map();
+      files.forEach((f) => {
+        fileMapByLowerName.set(f.name.toLowerCase(), f);
+      });
+
+      const objFiles = [];
+      const tifFiles = [];
+      const slpkFiles = [];
+      const companionFiles = [];
+
+      files.forEach((f) => {
+        const lower = f.name.toLowerCase();
+        if (lower.endsWith('.obj')) {
+          objFiles.push(f);
+        } else if (lower.endsWith('.tif') || lower.endsWith('.tiff')) {
+          tifFiles.push(f);
+        } else if (lower.endsWith('.slpk')) {
+          slpkFiles.push(f);
+        } else if (
+          lower.endsWith('.mtl') ||
+          lower.endsWith('.png') ||
+          lower.endsWith('.jpg') ||
+          lower.endsWith('.jpeg') ||
+          lower.endsWith('.webp')
+        ) {
+          companionFiles.push(f);
+        } else {
+          errors.push(`Unsupported file format "${f.name}". Please upload .obj, .mtl, texture images, .tif/.tiff, or .slpk files.`);
+        }
+      });
+
+      const totalPrimary = objFiles.length + tifFiles.length + slpkFiles.length;
+      if (totalPrimary === 0) {
+        if (companionFiles.length > 0 && errors.length === 0) {
+          errors.push('You only selected .mtl or texture image files. Please include at least one .obj, .tif/.tiff, or .slpk file alongside companion files.');
+        }
+        if (errors.length > 0) {
+          showErrors(errors);
+        }
+        dom.fileInput.value = '';
+        return;
+      }
+
+      try {
+        showStatus(`Processing ${totalPrimary} 3D/raster/scene file(s)...`);
+
+        for (const objFile of objFiles) {
+          showStatus(`Loading 3D mesh model: ${objFile.name}...`);
+          await loadObjFile(objFile, fileMapByLowerName, errors);
+        }
+
+        for (const tifFile of tifFiles) {
+          showStatus(`Reading GeoTIFF raster & generating 3D surface: ${tifFile.name}...`);
+          await loadGeoTiffFile(tifFile, errors);
+        }
+
+        for (const slpkFile of slpkFiles) {
+          showStatus(`Unpacking & inspecting SLPK scene package: ${slpkFile.name}...`);
+          await loadSlpkFile(slpkFile, 'site', errors);
+        }
+
+        renderLayerList();
+        fitCameraToLayers();
+      } catch (err) {
+        console.error('General upload error:', err);
+        errors.push(`Unexpected error while processing files: ${err?.message || 'Please try another file.'}`);
+      } finally {
+        hideStatus();
+        dom.fileInput.value = '';
+        if (errors.length > 0) {
+          showErrors(errors);
+        }
+      }
+    }
+
+    dom.fileInput.addEventListener('change', (e) => {
+      handleIncomingFiles(e.target.files);
+    });
+
+    ['dragenter', 'dragover'].forEach((eventName) => {
+      dom.dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dom.dropZone.classList.add('border-sky-400', 'bg-sky-950/30');
+      });
+
+      dom.canvasContainer.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((eventName) => {
+      dom.dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dom.dropZone.classList.remove('border-sky-400', 'bg-sky-950/30');
+      });
+    });
+
+    dom.dropZone.addEventListener('drop', (e) => {
+      const dropped = e.dataTransfer?.files;
+      if (dropped && dropped.length > 0) {
+        handleIncomingFiles(dropped);
+      }
+    });
+
+    dom.canvasContainer.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const dropped = e.dataTransfer?.files;
+      if (dropped && dropped.length > 0) {
+        handleIncomingFiles(dropped);
+      }
+    });
+
+    // =========================================================================
+    // 10. INTERACTIVE SCENE & LIGHTING CONTROLS
+    // =========================================================================
+    dom.resetViewBtn.addEventListener('click', () => {
+      fitCameraToLayers();
+    });
+
+    dom.wireframeBtn.addEventListener('click', () => {
+      state.wireframe = !state.wireframe;
+      dom.wireframeBtn.setAttribute('aria-pressed', String(state.wireframe));
+      const labelSpan = dom.wireframeBtn.querySelector('span');
+      if (state.wireframe) {
+        labelSpan.textContent = 'Wireframe: On';
+        dom.wireframeBtn.className = 'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-500/30 transition-all cursor-pointer';
+      } else {
+        labelSpan.textContent = 'Wireframe: Off';
+        dom.wireframeBtn.className = 'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition-all cursor-pointer';
+      }
+      applyWireframeToAll();
+    });
+
+    dom.gridBtn.addEventListener('click', () => {
+      state.showGrid = !state.showGrid;
+      gridHelper.visible = state.showGrid;
+      dom.gridBtn.setAttribute('aria-pressed', String(state.showGrid));
+      const labelSpan = dom.gridBtn.querySelector('span');
+      if (state.showGrid) {
+        labelSpan.textContent = 'Grid: On';
+        dom.gridBtn.className = 'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-500/30 transition-all cursor-pointer';
+      } else {
+        labelSpan.textContent = 'Grid: Off';
+        dom.gridBtn.className = 'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition-all cursor-pointer';
+      }
+    });
+
+    dom.lightSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (Number.isFinite(val)) {
+        state.lightIntensity = val;
+        dom.lightValue.textContent = `${val.toFixed(1)}x`;
+        dirLightMain.intensity = val;
+        hemiLight.intensity = val * 0.6;
+        ambientLight.intensity = val * 0.45;
+      }
+    });
+
+    dom.sunAngleSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (Number.isFinite(val)) {
+        state.sunAngleDeg = val;
+        dom.sunAngleValue.textContent = `${Math.round(val)}°`;
+        updateSunDirection();
+      }
+    });
+
+    dom.exaggerationSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (Number.isFinite(val)) {
+        state.heightExaggeration = val;
+        dom.exaggerationValue.textContent = `${val.toFixed(1)}x`;
+        applyHeightExaggeration();
+      }
+    });
+
+    // =========================================================================
+    // 11. CANVAS RESIZE & ANIMATION LOOP
+    // =========================================================================
+    // 11. CANVAS RESIZE, SHARED SCENE ACTIONS & ANIMATION LOOP
+    // =========================================================================
+    dom.saveSceneBtn.addEventListener('click', () => {
+      saveSharedSceneState();
+    });
+
+    dom.loadSceneBtn.addEventListener('click', () => {
+      loadSharedSceneOnce();
+    });
+
+    dom.sceneIdInput.addEventListener('change', async (e) => {
+      const nextId = sanitizeSceneId(e.target.value);
+      e.target.value = nextId;
+      state.sceneId = nextId;
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('scene', nextId);
+        window.history.replaceState({}, '', url.toString());
+      } catch (_) {
+        // Ignore history restrictions in sandboxed frames
+      }
+      await loadSharedSceneOnce();
+      attachSceneSubscription();
+    });
+
+    dom.liveSyncCheckbox.addEventListener('change', (e) => {
+      state.liveSyncEnabled = Boolean(e.target.checked);
+      if (state.liveSyncEnabled) {
+        attachSceneSubscription();
+      } else if (typeof unsubscribeSceneDoc === 'function') {
+        unsubscribeSceneDoc();
+        unsubscribeSceneDoc = null;
+      }
+    });
+
+    dom.copySceneLinkBtn.addEventListener('click', () => {
+      const activeId = sanitizeSceneId(dom.sceneIdInput.value);
+      dom.sceneIdInput.value = activeId;
+      state.sceneId = activeId;
+      let shareText = `Scene ID: ${activeId}`;
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('scene', activeId);
+        shareText = url.toString();
+      } catch (_) {
+        // Fallback to Scene ID text
+      }
+
+      const tempInput = document.createElement('input');
+      tempInput.value = shareText;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        dom.copyLinkFeedback.textContent = `Copied: ${shareText}`;
+        dom.copyLinkFeedback.classList.remove('hidden');
+      } catch (_) {
+        dom.copyLinkFeedback.textContent = shareText;
+        dom.copyLinkFeedback.classList.remove('hidden');
+      } finally {
+        document.body.removeChild(tempInput);
+      }
+    });
+
+    function handleResize() {
+      const width = Math.max(dom.canvasContainer.clientWidth, 1);
+      const height = Math.max(dom.canvasContainer.clientHeight, 1);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    }
+
+    window.addEventListener('resize', handleResize);
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(dom.canvasContainer);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('load', () => {
+      syncProposalControlsUI();
+      handleResize();
+      animate();
+      initSharedScenePersistence();
+    });
+  </script>
+</body>
+</html>
